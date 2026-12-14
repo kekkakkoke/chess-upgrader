@@ -1,0 +1,147 @@
+CHESS: UPGRADER EDITION — УСТАНОВКА НА ДРУГУЮ МАШИНУ
+=====================================================
+
+ЧТО НУЖНО
+---------
+1. Python 3.10+ (рекомендую 3.11/3.12/3.13; проверено на 3.14).
+2. Tkinter / Tcl-Tk 8.6+ — графическая библиотека (обычно идёт с Python).
+3. Pillow 10+ — для PNG-скинов, импорта Chess.com и редактора.
+4. paho-mqtt 2+ и cryptography 42+ — только для сетевой игры по
+   комнате. Локальная игра работает без них.
+5. Графический рабочий стол (Windows, macOS, Linux с X11/Wayland).
+   Игра не запускается в headless-режиме.
+6. Интернет — чтобы один раз скачать скин Chess.com Neo и для
+   сетевой игры (публичный MQTT-релей). Локальная игра работает
+   офлайн; можно заранее положить chesscom_neo в папку скинов.
+
+Для сетевой игры на обеих машинах должна быть одна версия игры
+(1.1.0) и интернет. Аккаунты не нужны: создаётся комната с кодом,
+хост подтверждает подключение, трафик шифруется E2E.
+
+ЧТО ПЕРЕНЕСТИ
+-------------
+- chess_upgrader.py   (сама игра, один файл)
+- requirements.txt
+- chesscom_neo_skin.zip      (необязательно: офлайн-набор Chess.com)
+
+
+WINDOWS
+-------
+1. Установи Python с https://www.python.org/downloads/
+   В установщике оставь галочку "tcl/tk and IDLE" (она включена по умолчанию).
+2. Открой PowerShell/CMD в папке с игрой:
+       py -m venv .venv
+       .venv\Scripts\activate
+       python -m pip install --upgrade pip
+       python -m pip install -r requirements.txt
+       python chess_upgrader.py
+   Если команда py недоступна, используй python вместо py.
+3. Запуск в следующий раз:
+       .venv\Scripts\activate
+       python chess_upgrader.py
+
+
+MACOS
+-----
+1. Проще всего поставить Python с python.org — там уже есть Tk.
+   Если используешь Homebrew:
+       brew install python
+       brew install python-tk       (имя формулы может быть python-tk@3.13)
+2. В терминале в папке с игрой:
+       python3 -m venv .venv
+       source .venv/bin/activate
+       python3 -m pip install --upgrade pip
+       python3 -m pip install -r requirements.txt
+       python3 chess_upgrader.py
+
+
+LINUX
+-----
+Сначала поставь Tk для своего дистрибутива:
+
+  Arch / CachyOS:
+      sudo pacman -S python tk python-pillow
+      # тогда Pillow уже системный; можно сразу:
+      python chess_upgrader.py
+
+  Debian / Ubuntu:
+      sudo apt install python3 python3-tk python3-venv
+      python3 -m venv .venv
+      source .venv/bin/activate
+      python3 -m pip install -r requirements.txt
+      python3 chess_upgrader.py
+
+  Fedora:
+      sudo dnf install python3 python3-tkinter
+      python3 -m venv .venv
+      source .venv/bin/activate
+      python3 -m pip install -r requirements.txt
+      python3 chess_upgrader.py
+
+  openSUSE:
+      sudo zypper install python3 python3-tk
+      python3 -m venv .venv
+      source .venv/bin/activate
+      python3 -m pip install -r requirements.txt
+      python3 chess_upgrader.py
+
+На Debian/Ubuntu пакет python3-tk обязателен: без него будет
+"ModuleNotFoundError: No module named 'tkinter'".
+Если ImageTk не находится, поставь Pillow через pip в venv
+(пакет python3-pil.imagetk — альтернатива для системного Python).
+
+
+ЗАПУСК
+------
+  Windows:      python chess_upgrader.py
+  macOS/Linux:  python3 chess_upgrader.py
+  Или:          ./chess_upgrader.py  (файл уже executable)
+
+Минимальный размер окна — 1174x768 пикселей; окно можно растягивать,
+максимизировать и включать в фулскрин по F11. В настройках есть масштаб
+интерфейса 60–100% (100% заполняет окно). Для комфортной игры нужен
+экран минимум ~1280x800, лучше 1920x1080 и больше. На Hyprland/Sway
+окно плавает (dialog), поэтому тайлинг не ломает фиксированную сетку.
+
+
+СКИН CHESS.COM NEO ОФЛАЙН
+-------------------------
+Игра при первом запуске сама скачивает 12 PNG с chess.com, если есть
+интернет. Чтобы не зависеть от сети, распакуй chesscom_neo_skin.zip
+в папку скинов:
+
+  Linux:
+      mkdir -p ~/.local/share/chess_upgrader/skins
+      unzip chesscom_neo_skin.zip -d ~/.local/share/chess_upgrader/skins
+
+  macOS:
+      mkdir -p "$HOME/Library/Application Support/chess_upgrader/skins"
+      unzip chesscom_neo_skin.zip -d "$HOME/Library/Application Support/chess_upgrader/skins"
+
+  Windows (PowerShell):
+      New-Item -ItemType Directory -Force "$env:APPDATA\chess_upgrader\skins"
+      Expand-Archive chesscom_neo_skin.zip -DestinationPath "$env:APPDATA\chess_upgrader\skins"
+
+После распаковки в папке должно быть:
+      .../skins/chesscom_neo/wP.png ... wK.png, bP.png ... bK.png, skin.json
+
+Игра сама выберет Chess.com Neo, если он есть и в state.json нет
+другого выбранного скина. Твои собственные скины лежат рядом, в
+.../chess_upgrader/skins/<id>/.
+
+Если XDG_DATA_HOME задан, Linux-путь будет:
+      $XDG_DATA_HOME/chess_upgrader/skins
+
+
+ЕСЛИ ЧТО-ТО НЕ ТАК
+------------------
+- "No module named tkinter"  -> не установлен Tk (см. команды выше).
+- "No module named PIL"      -> pip install pillow (в активированном venv).
+- "No module named PIL.ImageTk" -> установи Tk и переустанови Pillow через pip;
+  на Debian/Ubuntu можно поставить python3-pil.imagetk.
+- Не скачивается Chess.com Neo -> проверь интернет/сертификаты;
+  используй chesscom_neo_skin.zip или кнопку «ИМПОРТ» и локальный ZIP.
+- Ошибка прав при сохранении скина -> проверь доступ на запись в папку
+  chess_upgrader в домашнем каталоге.
+- Тёмное окно без текста -> проверь, что запущен именно Python 3.10+,
+  а не Python 2; на Linux поставь пакет Tk.

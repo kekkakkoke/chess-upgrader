@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Chess: Upgrader Edition
+GenericName=Chess Game
+Comment=Chess with piece skins and an item-upgrader roulette
+Exec=chess-upgrader
+Icon=chess-upgrader
+Terminal=false
+Categories=Game;BoardGame;
+StartupNotify=true
+X-AppImage-Name=Chess-Upgrader
+X-AppImage-Version=1.1.0

@@ -1,0 +1,13 @@
+# Chess: Upgrader Edition
+# Python 3.10+ with Tkinter/Tcl-Tk is required.
+# Tkinter is bundled with the python.org installers on Windows/macOS.
+# On Linux install the OS package: python3-tk (Debian/Ubuntu),
+# tk (Arch/CachyOS), python3-tkinter (Fedora), python3-tk (openSUSE).
+#
+# Pillow is required for image skins, the Chess.com importer and the
+# built-in skin editor. The core game can run without it in "Classic"
+# glyph mode, but the intended default skin needs Pillow.
+Pillow>=10.0
+# Online rooms (room code, E2E encryption, public MQTT relay).
+paho-mqtt>=2.0
+cryptography>=42.0

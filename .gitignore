@@ -1,0 +1,48 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Build output
+build/
+dist/
+*.spec
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local runtime data
+state.json
+identity.json
+profile.json
+skins/
+sounds/
+chesscom_neo/
+chesscom_neo_skin.zip
+*.wav
+
+# Release binaries (use GitHub Releases, not git)
+*.deb
+*.AppImage
+*.exe
+*.msi
+*.dmg
+*.pkg
+ChessUpgrader-*/
+chess-upgrader-1.*-linux-x86_64
+
+# Raw internal screenshots; keep only docs/screenshots
+shots/

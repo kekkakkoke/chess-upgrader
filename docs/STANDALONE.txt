@@ -1,0 +1,226 @@
+CHESS: UPGRADER EDITION — STANDALONE BUILDS
+==========================================
+
+Version: 1.1.0
+Date:    2026-12-15
+
+These files are self-contained: Python, Tkinter/Tcl-Tk, Pillow,
+paho-mqtt, cryptography and the Chess.com Neo piece skin are bundled.
+You do NOT need Python, pip, Pillow, internet or any separate assets
+for local play. Online play needs internet, but no accounts.
+
+Files in this folder:
+  chess-upgrader_1.1.0_amd64.deb        Debian/Ubuntu amd64 package
+  Chess-Upgrader-1.1.0-x86_64.AppImage  Linux x86_64 portable AppImage
+  chess-upgrader-1.1.0-linux-x86_64     raw Linux x86_64 executable
+  ChessUpgrader-1.1.0-win64.exe         Windows 10/11 x64 executable
+  SHA256SUMS.txt                        checksums
+  CHANGELOG.txt                         changes in this version
+  chess-upgrader.png / .ico             application icon
+  chess_upgrader.py              source version (needs Python)
+  requirements.txt / README_INSTALL.txt source install kit
+  chesscom_neo_skin.zip                 offline Chess.com Neo skin
+
+
+WHAT CHANGED IN 1.1.0
+---------------------
+- Online rooms by invitation code for 2 players and 4-player
+  free-for-all. Cross-platform: Windows and Linux clients can play
+  together. No account and no server of your own.
+- End-to-end encryption: room data is AES-GCM encrypted and every
+  message is Ed25519 signed. The public MQTT relay sees a hashed room
+  id, ciphertext, message sizes and timing; it does not see names,
+  moves or chat.
+- Host approval: a new player must be accepted by the room host before
+  they receive the game. There is no public lobby and no random
+  matchmaking yet.
+- Four-player free-for-all on the Classic Cross 14x14 and Grand Cross
+  16x16 boards: four armies, clockwise turns, free-for-all points,
+  checkmate/stalemate elimination, gray inactive pieces, last army
+  standing. Settings: auto-queen, points, castling, double pawn,
+  en passant.
+- Chess.com-style piece slide animations for moves, castling,
+  promotions and captures. The animation style is selectable in
+  Settings; Duolingo and Discord "chess in the park" packs are planned
+  but not in this build.
+- Sound effects: move, capture, castle, check, promotion, win, lose,
+  draw, illegal and notification. They are synthesized locally in the
+  style of Chess.com (no copyrighted audio files are bundled), played
+  through the OS, and can be switched off in Settings.
+
+
+ONLINE PLAY — QUICK START
+-------------------------
+1. Both players need the same version 1.1.0 and internet.
+2. One player opens СЕТЬ (or СЕТЕВАЯ ИГРА in the 4P window).
+3. Enter a name and press СОЗДАТЬ. A room code such as
+   `K7F2-Q9X4-M3AB` appears. Send it to a friend.
+4. The friend enters the name and the code, presses ВОЙТИ, and waits.
+5. The host sees a join request and presses ПРИНЯТЬ.
+6. For 2 players the host presses НАЧАТЬ ИГРУ. For 4 players, wait
+   until all four seats are accepted, then press НАЧАТЬ ИГРУ.
+7. The host is White (2P) or Red (4P); other players get the next
+   colours in join order.
+
+The room code is the invitation. Do not post it publicly. The host can
+reject unknown requests. There is no account, email or password.
+
+LEAVING: press СЕТЬ / СЕТЕВАЯ ИГРА again to open the network status
+window and choose ВЫЙТИ ИЗ СЕТИ. If the host leaves, the room stops
+(host migration is not implemented yet).
+
+RELAY: online rooms use the public HiveMQ MQTT broker over TLS
+(`broker.hivemq.com:8883`). It is free and requires no registration.
+Public brokers have no SLA and may be blocked on some networks. For a
+private deployment you can later point the same client at Firebase,
+Supabase or your own MQTT broker; the encryption and protocol stay the
+same.
+
+PRIVACY: names and moves are encrypted end-to-end. The relay and the
+network operator can still see connection metadata: IP addresses,
+timing, approximate message sizes and that a room exists. No account
+data is ever sent. A compromised client or a weak room code is outside
+the encryption model; use a private code and accept only known players.
+
+
+FOUR-PLAYER FREE-FOR-ALL
+------------------------
+- Boards: Classic Cross 14x14 (160 squares) and Grand Cross 16x16.
+- Each army starts on its own three-rank wing; pawns promote on their
+  owner's eighth rank (the far side of the centre).
+- Turn order is clockwise: Red → Blue → Yellow → Green.
+- Checkmate or stalemate eliminates that army. Its pieces stay on the
+  board as gray, immobile objects that can still be captured.
+- Points: pawn 1, knight 3, bishop 5, rook 5, queen 9; checkmate or
+  stalemate 20 to the player who delivered it. A promoted piece is
+  worth 1 when captured.
+- Last army standing wins; the side panel shows live points and who
+  has been eliminated.
+- Settings in the 4P window: map, auto-queen, points, castling,
+  double pawn move and en passant. Online, only the host can change
+  them; guests receive the host's settings with the state.
+- Teams, clocks, bots, the other 4playerchess.plus board shapes and
+  3/5/6+ player formats are NOT in 1.1.0 yet. The two cross boards and
+  free-for-all are implemented.
+
+The map/rule set is an independent implementation inspired by public
+4-player chess rules. It does not copy 4playerchess.plus assets or
+code. Check that site's terms before reusing its maps.
+
+
+ANIMATIONS AND SOUND
+--------------------
+Settings → Игра:
+  Звуки               on/off
+  Анимации Chess.com  on/off
+  Набор: Chess.com; Duolingo and Discord packs are planned.
+
+The animations are local canvas effects, not Chess.com files. Sounds
+are generated WAVs (sine/noise) written to the user data directory on
+first start. On Linux playback uses paplay/pw-play/aplay/ffplay; on
+Windows winsound; on macOS afplay. If no player exists, the game stays
+silent. No copyrighted Chess.com audio or art is bundled.
+
+
+LINUX — .deb (Debian / Ubuntu / derivatives, amd64)
+--------------------------------------------------
+Install:
+  sudo apt install ./chess-upgrader_1.1.0_amd64.deb
+
+Run from the menu "Chess: Upgrader Edition" or:
+  chess-upgrader
+
+Depends are standard desktop libraries (X11, Xft, fontconfig, Xss,
+Xrender, Xext, zlib). No Python or Pillow dependency; network
+libraries are bundled.
+
+Uninstall:
+  sudo apt remove chess-upgrader
+
+
+LINUX — AppImage (x86_64)
+-------------------------
+  chmod +x Chess-Upgrader-1.1.0-x86_64.AppImage
+  ./Chess-Upgrader-1.1.0-x86_64.AppImage
+
+If FUSE 2 is missing:
+  ./Chess-Upgrader-1.1.0-x86_64.AppImage --appimage-extract-and-run
+
+
+LINUX — raw executable (x86_64)
+-------------------------------
+  chmod +x chess-upgrader-1.1.0-linux-x86_64
+  ./chess-upgrader-1.1.0-linux-x86_64
+
+No FUSE. Needs the usual X11/font libraries of a Tk application.
+
+
+WINDOWS 10/11 (x64)
+-------------------
+Double-click:
+  ChessUpgrader-1.1.0-win64.exe
+
+No installer. SmartScreen may warn because the file is unsigned:
+  More info → Run anyway.
+If the downloaded file is blocked:
+  right-click → Properties → Unblock → OK.
+
+All runtime dependencies are inside the .exe. First launch takes a few
+seconds. No administrator rights are required.
+
+
+USER DATA / SKINS / NETWORK IDENTITY
+------------------------------------
+Linux:   $XDG_DATA_HOME/chess_upgrader
+         (usually ~/.local/share/chess_upgrader)
+Windows: %APPDATA%\chess_upgrader
+
+Contents:
+  skins/          Chess.com Neo and custom skins
+  sounds/         generated WAV sound effects
+  state.json      active skin, UI scale, sound/animation and 4P settings
+  identity.json   local Ed25519 key (private; no account)
+  profile.json    local display name
+
+The bundled Chess.com Neo skin is copied there on first start. No
+internet is required for local play. The identity file is local only;
+copying it to another machine copies the same network identity, so
+normally leave it alone.
+
+Window: minimum 1174x768, resizable, F11 fullscreen, Esc closes
+overlays. Settings → Масштаб интерфейса 60–100%. 4P window scales its
+board for the 14x14 and 16x16 maps.
+
+
+CHECKS
+------
+Engine tests include perft (start depth 4 = 197281, Kiwipete depth 3 =
+97862), standard rules, upgrader, same-kind rejection, capture
+cooldowns, and four-player movement/promotion/castling/en passant/
+check/elimination/state round-trip.
+
+Standalone smoke tests: app start, Tk/Pillow, sound generation,
+bundled skin deployment and clean exit. The .deb is verified by
+extracting its data archive and running the packaged binary; the
+AppImage is tested with --appimage-extract-and-run; the Windows .exe is
+built and tested under Wine. Two separate client processes were also
+tested against the public relay: create, join, host approval, start,
+move, receive the opponent's state and reply. FUSE and physical
+Windows/Debian installs are not available on the build host.
+
+See CHANGELOG.txt and SHA256SUMS.txt.
+
+
+SOURCE / REBUILD
+----------------
+The source runs on Python 3.10+ with Tkinter and:
+  pip install -r requirements.txt   # Pillow, paho-mqtt, cryptography
+  python chess_upgrader.py
+
+See README_INSTALL.txt for per-OS source instructions. Build assets
+and build_linux.sh / build_windows.ps1 are in the project's packaging/
+directory. PyInstaller bundles Python, Tk, Pillow, paho-mqtt,
+cryptography and the skin.
+
+macOS .app is not included: PyInstaller cannot cross-compile a macOS
+bundle from Linux. It must be built on macOS with the same command.
