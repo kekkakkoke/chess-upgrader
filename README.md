@@ -21,7 +21,7 @@ Windows and Linux clients can play together. No account is required.
   ставку. Неудачные взятия, кулдаун и настройки шансов.
 - **Скины:** Chess.com Neo (загружается с Chess.com при первом запуске),
   встроенная «Классика», импорт ZIP/URL/папки и встроенный пиксельный
-  редактор. Пользовательские скины лежат вне репозитория.
+  редактор с удалением сохранённых скинов. Пользовательские скины лежат вне репозитория.
 - **4-player free-for-all:** Classic Cross 14×14 и Grand Cross 16×16,
   четыре армии, ход по часовой, очки за взятия, мат/пат выбивает армию,
   серые фигуры остаются на доске, побеждает последняя армия.
@@ -46,10 +46,10 @@ Windows and Linux clients can play together. No account is required.
 
 | Платформа | Файл |
 |---|---|
-| Debian / Ubuntu amd64 | `chess-upgrader_1.1.0_amd64.deb` |
-| Linux AppImage | `Chess-Upgrader-1.1.0-x86_64.AppImage` |
-| Linux без FUSE | `chess-upgrader-1.1.0-linux-x86_64` |
-| Windows 10/11 x64 | `ChessUpgrader-1.1.0-win64.exe` |
+| Debian / Ubuntu amd64 | `chess-upgrader_1.1.1_amd64.deb` |
+| Linux AppImage | `Chess-Upgrader-1.1.1-x86_64.AppImage` |
+| Linux без FUSE | `chess-upgrader-1.1.1-linux-x86_64` |
+| Windows 10/11 x64 | `ChessUpgrader-1.1.1-win64.exe` |
 
 Внутри каждой сборки лежат Python, Tk, Pillow, paho-mqtt,
 cryptography и скин Chess.com Neo. Для локальной игры ничего
@@ -83,7 +83,7 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 ## Онлайн-игра
 
-1. Оба игрока запускают **одну и ту же версию** (1.1.0).
+1. Оба игрока запускают **одну и ту же версию** (1.1.1).
 2. Главное окно → **СЕТЬ** (2P) или **4P → СЕТЕВАЯ ИГРА** (4P).
 3. Один игрок вводит имя и нажимает **СОЗДАТЬ**. Появляется код вида
    `TURC-6JNA-H74E`; передайте его другу.
@@ -144,6 +144,11 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 | Анимация хода | Настройки звука/анимаций |
 | ![Online room](docs/screenshots/online-room.png) | ![Four-player](docs/screenshots/four-player.png) |
 | Комната по коду | 4-player Classic/Grand Cross |
+
+![Удаление скина](docs/screenshots/editor-delete.png)
+
+Удаление пользовательского скина прямо в редакторе (встроенные
+Classic и Chess.com Neo защищены).
 
 ## Управление
 
@@ -208,7 +213,7 @@ packaging/
 .github/workflows/tests.yml
 ```
 
-## Ограничения 1.1.0
+## Ограничения 1.1.1
 
 - Только free-for-all; команды и часы не реализованы.
 - Две карты (Classic/Grand Cross), не все 15 карт 4playerchess.plus.

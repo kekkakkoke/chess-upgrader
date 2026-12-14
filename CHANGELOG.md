@@ -1,6 +1,14 @@
 CHESS: UPGRADER EDITION — CHANGELOG
 ===================================
 
+1.1.1 — 2026-12-15
+------------------
+- The skin editor can now delete a saved custom skin directly, with an
+  in-editor confirmation. Built-in Classic and downloaded Chess.com Neo
+  are protected. Deleting the active skin falls back to Chess.com Neo
+  (or Classic) and updates state; the editor closes and the skins rail
+  refreshes. Unsaved changes are explicitly mentioned in the warning.
+
 1.1.0 — 2026-12-15
 ------------------
 - Online rooms by invitation code for 2 players and 4-player

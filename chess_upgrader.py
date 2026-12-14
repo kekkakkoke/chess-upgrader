@@ -70,7 +70,7 @@ except Exception:
 # ============================================================
 
 APP_TITLE = "Chess: Upgrader Edition"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 BOARD_SIZE = 640
 CELL = BOARD_SIZE // 8
 WINDOW_W = 1174
@@ -787,6 +787,38 @@ class SkinManager:
         state["active_skin"] = skin_id
         write_state(state)
         return skin
+
+    def delete_skin(self, skin_id):
+        """Delete a user skin folder. Built-in and downloaded sets stay."""
+        if skin_id in (CLASSIC_SKIN_ID, CHESSCOM_SKIN_ID):
+            return False
+        skin = self.get(skin_id)
+        if skin is None or skin.builtin or skin.path is None:
+            return False
+        root = SKINS_DIR.resolve()
+        try:
+            path = Path(skin.path).resolve()
+        except OSError:
+            return False
+        if path == root or path.parent != root:
+            return False
+        try:
+            if path.is_dir():
+                shutil.rmtree(path)
+            elif path.is_file():
+                path.unlink()
+            else:
+                return False
+        except OSError:
+            return False
+        was_active = (self.active_id == skin_id
+                      or read_state().get("active_skin") == skin_id)
+        self.reload()
+        if was_active:
+            state = read_state()
+            state["active_skin"] = self.active_id
+            write_state(state)
+        return True
 
 KNIGHT_STEPS = (
     (-2, -1), (-2, 1), (-1, -2), (-1, 2),
@@ -3748,6 +3780,7 @@ class EditorOverlay:
         self._stroking = False
         self._last_point = None
         self._confirm = None
+        self._delete_confirm = None
         self._slot_photos = {}
         self._preview_photos = {}
         self._swatches = []
@@ -3791,6 +3824,7 @@ class EditorOverlay:
         self._select_piece("wP")
         self._update_tool_buttons()
         self._update_history_buttons()
+        self._update_delete_button()
         self._update_dirty()
 
     def _build(self):
@@ -4021,6 +4055,19 @@ class EditorOverlay:
             font=ui_font(8, True), radius=8,
         )
         save_as.pack(pady=(5, 0))
+        self.delete_btn = RoundedButton(
+            save_box, "УДАЛИТЬ СКИН", self._ask_delete,
+            width=272, height=30, bg=PANEL,
+            fill="#3a2422", hover="#8f3129", fg="#ffb4aa",
+            font=ui_font(8, True), radius=8,
+            disabled_fill="#242321", disabled_fg="#5f5b55",
+        )
+        self.delete_btn.pack(pady=(5, 0))
+        self.delete_hint = tk.Label(
+            save_box, text="", bg=PANEL, fg=DIM, font=ui_font(8),
+            justify="left", anchor="w", wraplength=272,
+        )
+        self.delete_hint.pack(fill="x", pady=(3, 0))
 
     # ---------- rendering ----------
 
@@ -4364,8 +4411,100 @@ class EditorOverlay:
         self.original_name = name
         self.name_var.set(name)
         self._dirty = False
+        self._update_delete_button()
         self._update_dirty()
         self._set_save_status("Сохранено и выбрано.", GREEN)
+
+    # ---------- delete skin ----------
+
+    def _can_delete_skin(self):
+        if not self.existing_id:
+            return False
+        if self.existing_id in (CLASSIC_SKIN_ID, CHESSCOM_SKIN_ID):
+            return False
+        skin = self.manager.get(self.existing_id)
+        return bool(skin is not None and not skin.builtin
+                    and skin.path is not None)
+
+    def _update_delete_button(self):
+        if not hasattr(self, "delete_btn"):
+            return
+        allowed = self._can_delete_skin()
+        self.delete_btn.set_enabled(allowed)
+        self.delete_btn.set_text("УДАЛИТЬ СКИН")
+        if allowed:
+            hint = "Удаляет сохранённый пользовательский скин."
+        elif not self.existing_id:
+            hint = "Сначала сохраните скин — потом его можно удалить."
+        else:
+            hint = "Встроенный скин и Chess.com Neo удалить нельзя."
+        if hasattr(self, "delete_hint"):
+            self.delete_hint.configure(text=hint)
+
+    def _ask_delete(self):
+        if not self._can_delete_skin():
+            self._set_save_status(
+                "Этот набор нельзя удалить: он встроенный или ещё не сохранён.",
+                MUTED,
+            )
+            return
+        if self._delete_confirm is not None:
+            return
+        confirm = tk.Frame(self.frame, bg="#0d0d0c")
+        confirm.place(x=0, y=0, relwidth=1, relheight=1)
+        confirm.lift()
+        card = tk.Frame(confirm, bg=PANEL,
+                        highlightbackground=BORDER, highlightthickness=1)
+        card.place(relx=0.5, rely=0.5, anchor="center",
+                   width=480, height=250)
+        tk.Label(card, text="УДАЛИТЬ СКИН?", bg=PANEL, fg=TEXT,
+                 font=ui_font(16, True)).pack(padx=24, pady=(24, 4),
+                                               anchor="w")
+        name = self.name_var.get().strip() or self.original_name
+        tk.Label(card, text=f"«{name}»", bg=PANEL, fg=YELLOW,
+                 font=ui_font(13, True)).pack(padx=24, anchor="w")
+        tk.Label(card,
+                 text="Папка скина будет удалена без возможности "
+                      "восстановления.\n"
+                      + ("Несохранённые изменения тоже будут потеряны."
+                         if self._dirty else
+                         "Сохранённый набор исчезнет из коллекции."),
+                 bg=PANEL, fg=MUTED, font=ui_font(10), justify="left",
+                 anchor="w").pack(padx=24, pady=(8, 0), anchor="w")
+        row = tk.Frame(card, bg=PANEL)
+        row.pack(fill="x", padx=24, pady=(22, 0))
+        RoundedButton(
+            row, "ОТМЕНА", self._hide_delete_confirm,
+            width=205, height=40, bg=PANEL,
+            fill="#33312d", hover="#45423e", fg=TEXT,
+            font=ui_font(9, True), radius=9,
+        ).pack(side="left")
+        RoundedButton(
+            row, "УДАЛИТЬ", self._do_delete,
+            width=205, height=40, bg=PANEL,
+            fill=RED, hover="#f06a5e", fg="#ffffff",
+            font=ui_font(9, True), radius=9,
+        ).pack(side="right")
+        self._delete_confirm = confirm
+
+    def _hide_delete_confirm(self):
+        if self._delete_confirm is not None:
+            try:
+                self._delete_confirm.destroy()
+            except tk.TclError:
+                pass
+            self._delete_confirm = None
+
+    def _do_delete(self):
+        skin_id = self.existing_id
+        self._hide_delete_confirm()
+        if not skin_id:
+            return
+        if self.app.delete_skin(skin_id):
+            self._dirty = False
+            self._do_close()
+        else:
+            self._set_save_status("Не удалось удалить скин.", RED)
 
     # ---------- close ----------
 
@@ -4412,6 +4551,9 @@ class EditorOverlay:
             self._confirm = None
 
     def close(self):
+        if self._delete_confirm is not None:
+            self._hide_delete_confirm()
+            return
         if self._confirm is not None:
             self._hide_confirm()
             return
@@ -4429,6 +4571,7 @@ class EditorOverlay:
             self._display_after = None
         self._alive = False
         self._hide_confirm()
+        self._hide_delete_confirm()
         try:
             self.frame.destroy()
         except tk.TclError:
@@ -4444,6 +4587,7 @@ class EditorOverlay:
             self._display_after = None
         self._alive = False
         self._hide_confirm()
+        self._hide_delete_confirm()
         try:
             self.frame.destroy()
         except tk.TclError:
@@ -4968,6 +5112,20 @@ class ChessApp:
         self._draw_avatar("b")
         self.refresh()
         self._update_skin_status()
+
+    def delete_skin(self, skin_id):
+        if not self.skin_manager.delete_skin(skin_id):
+            return False
+        self.skin = self.skin_manager.active()
+        self._rebuild_skin_cards()
+        self._draw_avatar("w")
+        self._draw_avatar("b")
+        self.refresh()
+        self._update_skin_status()
+        if self.four_window is not None:
+            self.four_window.refresh()
+        self.toast("Скин удалён", GREEN, 2200)
+        return True
 
     # ---------- background helpers ----------
 

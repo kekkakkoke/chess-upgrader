@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
-VERSION="1.1.0"
+VERSION="1.1.1"
 GAME="$ROOT/chess_upgrader.py"
 ICON="$PWD/chess-upgrader.png"
 ICO="$PWD/chess-upgrader.ico"
@@ -63,7 +63,7 @@ from PIL import Image
 Image.open(sys.argv[1]).resize((256, 256), Image.LANCZOS).save(sys.argv[2])
 PY
 cp "$PWD/chess-upgrader.desktop" "$DEBROOT/usr/share/applications/chess-upgrader.desktop"
-cp "$ROOT/docs/STANDALONE.txt" "$DEBROOT/usr/share/doc/chess-upgrader/README_STANDALONE.txt"
+cp "$PWD/README_STANDALONE.txt" "$DEBROOT/usr/share/doc/chess-upgrader/README_STANDALONE.txt"
 chmod 644 "$DEBROOT/usr/share/applications/chess-upgrader.desktop" \
           "$DEBROOT/usr/share/icons/hicolor/256x256/apps/chess-upgrader.png" \
           "$DEBROOT/usr/share/icons/hicolor/512x512/apps/chess-upgrader.png" \

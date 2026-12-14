@@ -70,7 +70,7 @@ In the 4P window:
 Online, the host's settings are sent with the initial state; guests
 receive them. Guests cannot change the host's rules.
 
-## Not implemented in 1.1.0
+## Not implemented in 1.1.1
 
 - teams (2v2 etc.) and team-specific rules;
 - clocks and timeouts;
