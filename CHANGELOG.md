@@ -1,6 +1,26 @@
 CHESS: UPGRADER EDITION — CHANGELOG
 ===================================
 
+1.7.0 — 2026-12-15
+------------------
+- New fun setting **Time Stop** (off by default, 2-player games):
+  after four normal moves the king can stop time and play two moves in
+  a row. Every two further moves without using it adds one extra
+  consecutive move (4 -> 2, 6 -> 3, 8 -> 4, ...). Works with moves,
+  captures, failed captures and upgrader actions; the charge resets
+  when used. Online, the host controls the setting and the state is
+  synchronized after activation and every extra move.
+- New encrypted **room chat** in the network lobby and in the in-game
+  chat window (network status -> ЧАТ). Chess.com-style quick phrases
+  (GG, Good game, Good luck, Nice move, Well played, Thanks, Oops,
+  Rematch?) and emoji. Messages use the same E2E encryption and Ed25519
+  signatures as moves and are limited to 300 characters.
+- New flat app icon: a gold queen on a chessboard, replacing the
+  knight-with-upgrader logo; updated PNG, ICO, .deb, AppImage and
+  Windows exe icons.
+- Settings card is slightly taller for the Time Stop toggle.
+- Includes all 1.6.1 drag/animation fixes and 1.6.0 network/skins/maps.
+
 1.6.1 — 2026-12-15
 ------------------
 - Drag-and-drop now lifts and drops the piece like the original apps:

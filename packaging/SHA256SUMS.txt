@@ -1,0 +1,4 @@
+69223a71157adadd513b8a1da146e8e1b82284e89f000ae5126d58ca18b4b4b4  chess-upgrader_1.7.0_amd64.deb
+f6d3269e30f2c11013e875cc8b7dcef1846e059b03ee76ba8e850d801bedf833  Chess-Upgrader-1.7.0-x86_64.AppImage
+bbf65a2746d0d330a1bfc6c0521decc1c74bb28bd236cec7f4feb4d8c9f80925  chess-upgrader-1.7.0-linux-x86_64
+c0efa2ba41448e70d4e3f1500a46f7f7fe42f8d7fae2e2b142da2ada40c00bd0  ChessUpgrader-1.7.0-win64.exe

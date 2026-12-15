@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
-VERSION="1.6.0"
+VERSION="1.7.0"
 GAME="$ROOT/chess_upgrader.py"
 ICON="$PWD/chess-upgrader.png"
 ICO="$PWD/chess-upgrader.ico"

@@ -70,7 +70,7 @@ except Exception:
 # ============================================================
 
 APP_TITLE = "Chess: Upgrader Edition"
-APP_VERSION = "1.6.1"
+APP_VERSION = "1.7.0"
 BOARD_SIZE = 640
 CELL = BOARD_SIZE // 8
 WINDOW_W = 1174
@@ -148,6 +148,13 @@ PROMOTION_TOAST = {
     "B": "Пешка стала слоном",
     "N": "Пешка стала конём",
 }
+
+# Quick chat, in the spirit of the Chess.com lobby phrases.
+CHAT_PRESETS = (
+    "GG", "Good game", "Good luck", "Nice move",
+    "Well played", "Thanks", "Oops", "Rematch?",
+)
+CHAT_EMOJI = ("👍", "😂", "🔥", "👏", "🤝", "😮", "🎉", "♟️")
 
 VALUE = {"P": 1, "N": 3, "B": 3, "R": 5, "Q": 9, "K": 0}
 
@@ -1457,6 +1464,7 @@ class GameSettings:
         self.chances = dict(DEFAULT_CHANCES)
         self.failed_capture_chance = DEFAULT_FAILED_CAPTURE
         self.cooldown = DEFAULT_COOLDOWN
+        self.time_stop_enabled = False
         self.ui_scale = 100
         # Sound / animation packs
         self.sound_enabled = True
@@ -1486,6 +1494,10 @@ class ChessGame:
         self.castling = set("KQkq")
         self.en_passant = None
         self.cooldown = {"w": 0, "b": 0}
+        self.time_stop_enabled = False
+        self.time_stop_charge = {"w": 0, "b": 0}
+        self.time_stop_active = None
+        self.time_stop_left = 0
         self.last_move = set()
         self.game_over = False
         self.result = None
@@ -1751,6 +1763,86 @@ class ChessGame:
         if evaluate:
             self.evaluate_status()
 
+    # ---------- time stop ----------
+
+    def time_stop_moves(self, color=None):
+        """Moves granted by a time stop: 2, then +1 per 2 extra charge."""
+        color = self.turn if color is None else color
+        charge = max(0, int(self.time_stop_charge.get(color, 0)))
+        if charge < 4:
+            return 0
+        return 2 + (charge - 4) // 2
+
+    def time_stop_available(self, color=None):
+        color = self.turn if color is None else color
+        if not self.time_stop_enabled or self.game_over:
+            return False
+        if self.time_stop_active is not None or color != self.turn:
+            return False
+        if find_king(self.board, color) is None:
+            return False
+        return (self.time_stop_moves(color) > 0
+                and bool(self.legal_moves(color)))
+
+    def activate_time_stop(self):
+        if not self.time_stop_available():
+            return 0
+        color = self.turn
+        moves = self.time_stop_moves(color)
+        self.time_stop_charge[color] = 0
+        self.time_stop_active = color
+        self.time_stop_left = moves
+        return moves
+
+    def cancel_time_stop(self, pass_turn=True):
+        if self.time_stop_active is None:
+            return
+        owner = self.time_stop_active
+        self.time_stop_active = None
+        self.time_stop_left = 0
+        if pass_turn and self.turn == owner and not self.game_over:
+            self.turn = opposite(owner)
+            self._record_position()
+            self.evaluate_status()
+
+    def _finish_action_with_time_stop(self, mover, decrease_cooldown=True,
+                                      evaluate=True):
+        """Finish a move/upgrade, keeping the turn during a time stop.
+
+        The opponent is checked for mate/stalemate first, because the
+        stopped player may deliver mate in the middle of their run.
+        """
+        if self.time_stop_enabled and self.time_stop_active == mover:
+            if decrease_cooldown and self.cooldown[mover] > 0:
+                self.cooldown[mover] -= 1
+            self.time_stop_left = max(0, self.time_stop_left - 1)
+            opponent = opposite(mover)
+            if not self.legal_moves(opponent):
+                self.time_stop_active = None
+                self.time_stop_left = 0
+                self.turn = opponent
+            elif self.time_stop_left > 0 and self.legal_moves(mover):
+                self.turn = mover
+            else:
+                self.time_stop_active = None
+                self.time_stop_left = 0
+                self.turn = opponent
+            self._record_position()
+            if evaluate:
+                self.evaluate_status()
+            if self.game_over:
+                self.time_stop_active = None
+                self.time_stop_left = 0
+            return
+
+        if self.time_stop_active is not None:
+            self.time_stop_active = None
+            self.time_stop_left = 0
+        self.finish_turn(decrease_cooldown=decrease_cooldown,
+                         evaluate=evaluate)
+        if self.time_stop_enabled and not self.game_over:
+            self.time_stop_charge[mover] += 1
+
     # ---------- actions ----------
 
     def make_move(self, move, evaluate=True, promotion="Q"):
@@ -1812,7 +1904,9 @@ class ChessGame:
         else:
             self.halfmove_clock += 1
 
-        self.finish_turn(evaluate=evaluate)
+        self._finish_action_with_time_stop(
+            self.turn, decrease_cooldown=True, evaluate=evaluate,
+        )
         return {
             "captured": captured,
             "promoted": promoted,
@@ -1843,7 +1937,7 @@ class ChessGame:
         self.en_passant = None
         self.last_move = set()
         self.halfmove_clock = 0
-        self.finish_turn()
+        self._finish_action_with_time_stop(self.turn)
         return True
 
     def do_upgrade(self, r, c, kind, success, cooldown=3):
@@ -1876,7 +1970,9 @@ class ChessGame:
         self.last_move = set()
         self.halfmove_clock = 0
         self.cooldown[color] = max(0, int(cooldown))
-        self.finish_turn(decrease_cooldown=False)
+        self._finish_action_with_time_stop(
+            color, decrease_cooldown=False,
+        )
         return True
 
     # ---------- network serialization ----------
@@ -1901,6 +1997,10 @@ class ChessGame:
             "check": self.check,
             "halfmove_clock": self.halfmove_clock,
             "position_counts": counts,
+            "time_stop_enabled": bool(self.time_stop_enabled),
+            "time_stop_charge": dict(self.time_stop_charge),
+            "time_stop_active": self.time_stop_active,
+            "time_stop_left": int(self.time_stop_left),
         }
 
     def load_state(self, state):
@@ -1923,6 +2023,17 @@ class ChessGame:
             key = (board_key, turn, frozenset(castling),
                    tuple(ep) if ep else None)
             self.position_counts[key] = int(amount)
+        self.time_stop_enabled = bool(state.get("time_stop_enabled", False))
+        raw_charge = state.get("time_stop_charge") or {}
+        self.time_stop_charge = {
+            color: max(0, int(raw_charge.get(color, 0)))
+            for color in ("w", "b")
+        }
+        active = state.get("time_stop_active")
+        self.time_stop_active = active if active in ("w", "b") else None
+        self.time_stop_left = max(0, int(state.get("time_stop_left", 0)))
+        if self.time_stop_active is None:
+            self.time_stop_left = 0
 
 
 # ============================================================
@@ -2997,6 +3108,11 @@ class RoundedButton(tk.Canvas):
         self._fg = fg
         self._draw()
 
+    def set_disabled_colors(self, fill, fg):
+        self._disabled_fill = fill
+        self._disabled_fg = fg
+        self._draw()
+
 
 class Toggle(tk.Canvas):
     def __init__(self, parent, value, command, bg, scale=1.0):
@@ -3815,7 +3931,7 @@ class SettingsOverlay:
         self.card = tk.Frame(self.frame, bg=PANEL,
                              highlightbackground=BORDER, highlightthickness=1)
         self.card.place(relx=0.5, rely=0.5, anchor="center",
-                        width=self._k(660), height=self._k(700))
+                        width=self._k(660), height=self._k(740))
         self._build_card()
 
     def _modal_scale(self):
@@ -3827,9 +3943,9 @@ class SettingsOverlay:
         win_h = max(1, self.app.root.winfo_height())
         available_w = min(screen_w, win_w)
         available_h = min(screen_h, win_h)
-        limit = min((available_h - 24) / 700.0,
+        limit = min((available_h - 24) / 740.0,
                     (available_w - 24) / 660.0)
-        return max(1.05, min(max(1.0, app_scale), 1.55, limit))
+        return max(1.0, min(max(1.0, app_scale), 1.55, limit))
 
     def _k(self, value):
         return max(1, int(round(value * self.k)))
@@ -3848,7 +3964,7 @@ class SettingsOverlay:
         if abs(new_scale - self.k) < 0.002:
             return
         self.k = new_scale
-        self.card.place_configure(width=self._k(660), height=self._k(700))
+        self.card.place_configure(width=self._k(660), height=self._k(740))
         self._build_card()
 
     def _build_card(self):
@@ -3879,6 +3995,9 @@ class SettingsOverlay:
         self._section(body, "ИГРА", "Включай механики и подсказки.")
         self._toggle_row(body, "Режим Upgrader", self.settings.upgrader_enabled,
                          self._set_upgrader)
+        self._toggle_row(body, "Тайм-стоп (2 игрока)",
+                         self.settings.time_stop_enabled,
+                         self._set_time_stop)
         self._toggle_row(body, "Неудачные взятия", self.settings.failed_capture_enabled,
                          self._set_failed_capture)
         self._toggle_row(body, "Подсказки ходов", self.settings.show_hints,
@@ -4021,6 +4140,10 @@ class SettingsOverlay:
 
     def _set_upgrader(self, value):
         self.settings.upgrader_enabled = value
+        self.app.on_settings_changed()
+
+    def _set_time_stop(self, value):
+        self.settings.time_stop_enabled = bool(value)
         self.app.on_settings_changed()
 
     def _set_failed_capture(self, value):
@@ -5225,7 +5348,8 @@ class ChessApp:
         except (TypeError, ValueError):
             zoom = 100
         self.settings.ui_scale = max(MIN_UI_ZOOM, min(MAX_UI_ZOOM, zoom))
-        for attr in ("sound_enabled", "animations_enabled"):
+        for attr in ("sound_enabled", "animations_enabled",
+                     "time_stop_enabled"):
             if isinstance(state.get(attr), bool):
                 setattr(self.settings, attr, state[attr])
         if state.get("sound_pack") in ("chesscom", "duolingo", "park", "synth"):
@@ -5242,6 +5366,7 @@ class ChessApp:
             self.settings.sound_volume = max(0, min(100,
                                                     state["sound_volume"]))
         self.game = ChessGame()
+        self.game.time_stop_enabled = bool(self.settings.time_stop_enabled)
         ensure_bundled_chesscom_skin()
         self.skin_manager = SkinManager()
         self.skin = self.skin_manager.active()
@@ -5266,6 +5391,9 @@ class ChessApp:
         self.opponent_skin_id = None
         self._peer_skins = {}
         self._net_seq = {}
+        self.chat_log = []
+        self._chat_panels = []
+        self._network_chat_overlay = None
         self.sound = SoundManager(self.settings)
         self._promotion = None
         self._promotion_visible = False
@@ -5462,7 +5590,7 @@ class ChessApp:
         logo.pack(side="left")
         round_rect(logo, px(1), px(1), px(33), px(33), px(8),
                    fill=GREEN, outline="")
-        logo.create_text(px(17), px(17), text="♞",
+        logo.create_text(px(17), px(17), text="♛",
                          font=piece_font(max(10, px(25))),
                          fill="#ffffff")
         titles = tk.Frame(brand, bg=TOPBAR_BG)
@@ -6052,6 +6180,31 @@ class ChessApp:
                  wraplength=status_wrap, anchor="w").pack(
             anchor="w", pady=(px(3), 0))
 
+        self.time_stop_frame = tk.Frame(status_inner, bg=PANEL_2)
+        self.time_stop_head = tk.Frame(self.time_stop_frame, bg=PANEL_2)
+        self.time_stop_head.pack(fill="x", pady=(px(6), px(2)))
+        self.time_stop_label = tk.Label(
+            self.time_stop_head, text="ТАЙМ-СТОП", bg=PANEL_2,
+            fg=YELLOW, font=sf(8, True),
+        )
+        self.time_stop_label.pack(side="left")
+        self.time_stop_state = tk.Label(
+            self.time_stop_head, text="", bg=PANEL_2, fg=MUTED,
+            font=sf(8, True),
+        )
+        self.time_stop_state.pack(side="right")
+        self.time_stop_btn = RoundedButton(
+            self.time_stop_frame, "ОСТАНОВИТЬ ВРЕМЯ",
+            self.activate_time_stop,
+            width=max(120, side_w - px(76)), height=px(28),
+            bg=PANEL_2, fill=YELLOW, hover=YELLOW_HOVER,
+            fg="#161400", font=sf(8, True), radius=px(7),
+            disabled_fill="#2a2820", disabled_fg="#6b6658",
+        )
+        self.time_stop_btn.pack(fill="x")
+        if getattr(self.game, "time_stop_enabled", False):
+            self.time_stop_frame.pack(fill="x")
+
         up_card = tk.Frame(self.side, bg="#131313",
                            highlightbackground="#2b2a27",
                            highlightthickness=max(1, px(1)))
@@ -6537,6 +6690,7 @@ class ChessApp:
 
         self._pending_drop = None
         mover = self.game.turn
+        stop_before = self.game.time_stop_active
         cooldown_before = self.game.cooldown[mover]
         self._last_move_meta = move
         info = self.game.make_move(move, promotion=promotion or "Q")
@@ -6546,6 +6700,9 @@ class ChessApp:
         self.broadcast_network_state(self.game.to_state(), info)
         self._play_move_sound(info)
         self._finish_move_ui(info, mover, cooldown_before)
+        if (stop_before and not self.game.time_stop_active
+                and not self.game.game_over):
+            self.toast("Время снова идёт", YELLOW, 1400)
 
     def _finish_move_ui(self, info, mover, cooldown_before):
         r, c, nr, nc, _ = self._last_move_meta \
@@ -6614,6 +6771,7 @@ class ChessApp:
     def _perform_move_animated(self, move, promotion=None):
         drop = self._pending_drop
         self._pending_drop = None
+        stop_before = self.game.time_stop_active
         r, c, nr, nc, special = move
         piece = self.game.board[r][c]
         target = self.game.board[nr][nc]
@@ -6762,6 +6920,9 @@ class ChessApp:
                 self._flash_sparkle(nr, nc, colour)
             self._play_move_sound(info)
             self._finish_move_ui(info, mover, cooldown_before)
+            if (stop_before and not self.game.time_stop_active
+                    and not self.game.game_over):
+                self.toast("Время снова идёт", YELLOW, 1400)
 
         self.root.after(16, tick)
 
@@ -6986,7 +7147,10 @@ class ChessApp:
             )
         else:
             player = "Белые" if self.game.turn == "w" else "Чёрные"
-            text = f"{player} ходят"
+            if self.game.time_stop_active is not None:
+                text = f"ТАЙМ-СТОП · {player} ходят"
+            else:
+                text = f"{player} ходят"
             if self.game.check:
                 text += " — ШАХ!"
             self.status_var.set(text)
@@ -7002,9 +7166,80 @@ class ChessApp:
                     sub = "Нет фигур, доступных для ставки."
                 else:
                     sub = "Апгрейдер готов."
+            if self.game.time_stop_active is not None:
+                left = self.game.time_stop_left
+                sub = (f"Осталось {left} "
+                       f"{plural(left, 'ход', 'хода', 'ходов')} подряд.")
             self.status_sub_var.set(sub)
-            self.status_accent.configure(bg=RED if self.game.check else GREEN)
+            if self.game.time_stop_active is not None:
+                self.status_accent.configure(bg=YELLOW)
+            else:
+                self.status_accent.configure(
+                    bg=RED if self.game.check else GREEN
+                )
         self.rules_var.set(self._rules_text())
+        self._update_time_stop_ui()
+
+    def _update_time_stop_ui(self):
+        frame = getattr(self, "time_stop_frame", None)
+        if frame is None:
+            return
+        try:
+            if not frame.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        enabled = bool(getattr(self.game, "time_stop_enabled", False))
+        if not enabled:
+            if frame.winfo_ismapped():
+                frame.pack_forget()
+            return
+        if not frame.winfo_ismapped():
+            frame.pack(fill="x")
+
+        if self.game.game_over:
+            self.time_stop_label.configure(text="ТАЙМ-СТОП", fg=MUTED)
+            self.time_stop_state.configure(text="партия окончена", fg=DIM)
+            self.time_stop_btn.set_disabled_colors("#2a2820", "#6b6658")
+            self.time_stop_btn.set_text("ПАРТИЯ ОКОНЧЕНА")
+            self.time_stop_btn.set_enabled(False)
+            return
+
+        if self.game.time_stop_active is not None:
+            left = self.game.time_stop_left
+            self.time_stop_label.configure(text="ВРЕМЯ ОСТАНОВЛЕНО",
+                                           fg=YELLOW)
+            self.time_stop_state.configure(
+                text=f"осталось {left}", fg=YELLOW)
+            self.time_stop_btn.set_disabled_colors("#4a3a16", YELLOW)
+            self.time_stop_btn.set_text("ТАЙМ-СТОП АКТИВЕН")
+            self.time_stop_btn.set_enabled(False)
+            return
+
+        color = self.game.turn
+        charge = max(0, int(self.game.time_stop_charge.get(color, 0)))
+        moves = self.game.time_stop_moves(color)
+        mine = self.network is None or self.my_color == color
+        prefix = "" if mine else "соперник · "
+        self.time_stop_btn.set_disabled_colors("#2a2820", "#6b6658")
+        if moves:
+            self.time_stop_label.configure(text="ТАЙМ-СТОП ГОТОВ",
+                                           fg=YELLOW)
+            self.time_stop_state.configure(
+                text=f"{prefix}{moves} "
+                     f"{plural(moves, 'ход', 'хода', 'ходов')}",
+                fg=GREEN if mine else MUTED,
+            )
+            self.time_stop_btn.set_text("ОСТАНОВИТЬ ВРЕМЯ")
+            self.time_stop_btn.set_enabled(
+                mine and self.game.time_stop_available(color)
+            )
+        else:
+            self.time_stop_label.configure(text="ТАЙМ-СТОП", fg=YELLOW)
+            self.time_stop_state.configure(
+                text=f"{prefix}заряд {charge}/4", fg=MUTED)
+            self.time_stop_btn.set_text(f"ЗАРЯД {charge}/4")
+            self.time_stop_btn.set_enabled(False)
 
     def _result_text(self):
         if self.game.result == "checkmate":
@@ -7039,6 +7274,11 @@ class ChessApp:
             )
         else:
             lines.append("• Апгрейдер отключён в настройках.")
+        if getattr(self.game, "time_stop_enabled", False):
+            lines.append(
+                "• Тайм-стоп: раз в 4 хода король останавливает время; "
+                "чем дольше ждёшь, тем больше ходов подряд."
+            )
         lines.append("• Мат, пат и ничья завершают партию.")
         return "\n".join(lines)
 
@@ -7123,6 +7363,40 @@ class ChessApp:
         self.cooldown_label.configure(text=cooldown_text, fg=cooldown_color)
 
     # ---------- overlays ----------
+
+    def activate_time_stop(self):
+        if self.network is not None and self.my_color != self.game.turn:
+            self.toast("Сейчас ход соперника", YELLOW, 1200)
+            return
+        owner = self.game.turn
+        moves = self.game.activate_time_stop()
+        if not moves:
+            if self.game.time_stop_active is not None:
+                self.toast("Время уже остановлено", YELLOW, 1400)
+            else:
+                left = max(0, 4 - self.game.time_stop_charge[owner])
+                self.toast(
+                    f"Тайм-стоп заряжается: ещё {left} "
+                    f"{plural(left, 'ход', 'хода', 'ходов')}",
+                    YELLOW, 1800,
+                )
+            return
+        self.selected = None
+        self._destinations = set()
+        king = find_king(self.game.board, owner)
+        if king is not None:
+            self._flash_sparkle(king[1], king[0], YELLOW)
+        self.sound.play("notify")
+        self.toast(
+            f"Время остановлено: {moves} "
+            f"{plural(moves, 'ход', 'хода', 'ходов')} подряд!",
+            YELLOW, 2400,
+        )
+        self.refresh()
+        self.broadcast_network_state(
+            self.game.to_state(),
+            {"time_stop": True, "moves": moves, "by": owner},
+        )
 
     def open_upgrader(self):
         if self._overlay_open():
@@ -7228,6 +7502,11 @@ class ChessApp:
                 self.four_window.update_peer_skin(sender, skin_id)
             self._update_peer_skin()
         kind = data.get("kind")
+        if kind == "chat":
+            self.receive_chat(
+                data.get("_name") or "Игрок", data.get("text", ""),
+            )
+            return
         session = self.network
         if self._network_overlay is not None:
             self._network_overlay.handle_event(data)
@@ -7336,6 +7615,23 @@ class ChessApp:
             self.four_window.apply_network_state(state, info)
 
     def _play_remote_sound(self, info):
+        if info.get("time_stop"):
+            self.sound.play("notify")
+            by = info.get("by")
+            who = "Соперник" if by != self.my_color else "Вы"
+            self.toast(
+                f"{who} остановил время: {info.get('moves', 2)} "
+                f"{plural(int(info.get('moves', 2)), 'ход', 'хода', 'ходов')}",
+                YELLOW, 2200,
+            )
+            return
+        if "time_stop_setting" in info:
+            self.toast(
+                "Тайм-стоп " + ("включён" if info.get("time_stop_setting")
+                                else "выключен"),
+                YELLOW, 1600,
+            )
+            return
         if "upgrade" in info:
             self.sound.play("promote" if info.get("upgrade") else "capture")
         elif info.get("promoted"):
@@ -7360,7 +7656,78 @@ class ChessApp:
         if self.network is not None and self.network.started:
             self.network.broadcast_state(state, info)
 
+    # ---------- room chat ----------
+
+    def clear_chat(self):
+        self.chat_log.clear()
+        self._refresh_chat_panels()
+
+    def _refresh_chat_panels(self):
+        alive = []
+        for panel in list(self._chat_panels):
+            try:
+                if panel.winfo_exists():
+                    panel.refresh_log()
+                    alive.append(panel)
+            except tk.TclError:
+                pass
+        self._chat_panels = alive
+
+    def _chat_visible(self):
+        for panel in self._chat_panels:
+            try:
+                if panel.winfo_ismapped():
+                    return True
+            except tk.TclError:
+                pass
+        return False
+
+    def receive_chat(self, name, text, own=False):
+        text = " ".join(str(text or "").replace("\n", " ").split())[:300]
+        if not text:
+            return
+        name = (str(name or "Игрок").strip() or "Игрок")[:24]
+        self.chat_log.append(
+            (time.strftime("%H:%M"), name, text, bool(own))
+        )
+        if len(self.chat_log) > 100:
+            del self.chat_log[:-100]
+        self._refresh_chat_panels()
+        if not own and not self._chat_visible():
+            self.toast(f"{name}: {text}", YELLOW, 2600)
+
+    def send_chat(self, text):
+        text = " ".join(str(text or "").replace("\n", " ").split())[:300]
+        if not text:
+            return False
+        session = self.network
+        if session is None or not session.connected:
+            self.toast("Сначала создай комнату или войди", YELLOW, 1800)
+            return False
+        session.publish({"kind": "chat", "text": text})
+        self.receive_chat(session.name, text, own=True)
+        return True
+
+    def open_chat(self):
+        if self.network is None:
+            self.toast("Чата нет: сначала подключись к комнате",
+                       YELLOW, 1800)
+            return
+        if self._network_chat_overlay is not None:
+            try:
+                self._network_chat_overlay.lift()
+                return
+            except tk.TclError:
+                self._network_chat_overlay = None
+        self._network_chat_overlay = NetworkChatOverlay(self)
+
     def close_network(self):
+        if self._network_chat_overlay is not None:
+            try:
+                self._network_chat_overlay.close()
+            except tk.TclError:
+                pass
+            self._network_chat_overlay = None
         if self._network_overlay is not None:
             try:
                 self._network_overlay.close()
@@ -7410,6 +7777,7 @@ class ChessApp:
             "sound_pack": self.settings.sound_pack,
             "animation_pack": self.settings.animation_pack,
             "animations_enabled": bool(self.settings.animations_enabled),
+            "time_stop_enabled": bool(self.settings.time_stop_enabled),
             "four_map": self.settings.four_map,
             "four_auto_queen": bool(self.settings.four_auto_queen),
             "four_points": bool(self.settings.four_points),
@@ -7423,6 +7791,7 @@ class ChessApp:
                 changed = True
         if changed:
             write_state(state)
+        self._apply_time_stop_setting()
         if abs(self._compute_scale() - self.S) > 0.001:
             # Rebuilding the whole main screen on every +/- click froze the
             # UI (especially on Windows). Update the value immediately and
@@ -7441,6 +7810,24 @@ class ChessApp:
                     pass
                 self._zoom_after = None
             self.refresh()
+
+    def _apply_time_stop_setting(self):
+        """Apply the toggle to a local/hosted 2P game immediately."""
+        if self.network is not None and not self.network.host:
+            return
+        enabled = bool(self.settings.time_stop_enabled)
+        if self.game.time_stop_enabled == enabled:
+            return
+        self.game.time_stop_enabled = enabled
+        if not enabled:
+            self.game.cancel_time_stop(pass_turn=True)
+        self.refresh()
+        if (self.network is not None and self.network.started
+                and self.network.host):
+            self.broadcast_network_state(
+                self.game.to_state(),
+                {"time_stop_setting": enabled},
+            )
 
     # ---------- restart ----------
 
@@ -7472,6 +7859,7 @@ class ChessApp:
         except (AttributeError, tk.TclError):
             pass
         self.game.reset()
+        self.game.time_stop_enabled = bool(self.settings.time_stop_enabled)
         self.selected = None
         self.last_upgrade_deposit = None
         self._destinations = set()
@@ -8160,7 +8548,11 @@ class NetworkSession:
         players = self._players_payload()
         my_color = colors[0]
         if self.mode == "2p":
-            game_state = ChessGame().to_state()
+            game = ChessGame()
+            game.time_stop_enabled = bool(
+                getattr(self.app.settings, "time_stop_enabled", False)
+            )
+            game_state = game.to_state()
         else:
             game = FourPlayerGame(self.app.settings.four_map)
             game.auto_queen = bool(self.app.settings.four_auto_queen)
@@ -8210,6 +8602,128 @@ class NetworkSession:
                       "info": info or {}})
 
 
+class ChatPanel(tk.Frame):
+    """Small encrypted-room chat with quick phrases and emoji."""
+
+    def __init__(self, parent, app, width=280):
+        super().__init__(parent, bg=PANEL, width=width,
+                         highlightbackground=BORDER, highlightthickness=1)
+        self.app = app
+        self.pack_propagate(False)
+        self._build()
+        app._chat_panels.append(self)
+        self.refresh_log()
+
+    def _build(self):
+        header = tk.Frame(self, bg=PANEL_2)
+        header.pack(fill="x")
+        tk.Label(header, text="ЧАТ", bg=PANEL_2, fg=TEXT,
+                 font=ui_font(11, True)).pack(side="left", padx=10,
+                                              pady=(7, 5))
+        tk.Label(header, text="E2E", bg=PANEL_2, fg=GREEN,
+                 font=ui_font(8, True)).pack(side="right", padx=10)
+
+        input_row = tk.Frame(self, bg=PANEL)
+        input_row.pack(side="bottom", fill="x", padx=6, pady=(2, 6))
+        self.entry = tk.Entry(
+            input_row, bg="#131313", fg=TEXT, insertbackground=TEXT,
+            relief="flat", font=ui_font(9), highlightthickness=1,
+            highlightbackground=BORDER, highlightcolor=GREEN,
+        )
+        self.entry.pack(side="left", fill="x", expand=True, ipady=5)
+        self.entry.bind("<Return>", self._send_event)
+        RoundedButton(
+            input_row, "→", self._send_event, width=40, height=27,
+            bg=PANEL, fill=GREEN, hover=GREEN_HOVER, fg=GREEN_TEXT,
+            font=ui_font(12, True), radius=6,
+        ).pack(side="right", padx=(5, 0))
+
+        emoji_row = tk.Frame(self, bg=PANEL_2)
+        emoji_row.pack(side="bottom", fill="x", padx=5, pady=(2, 2))
+        for i, emoji in enumerate(CHAT_EMOJI):
+            emoji_row.grid_columnconfigure(i, weight=1)
+            tk.Button(
+                emoji_row, text=emoji, command=lambda e=emoji: self._send(e),
+                bg=PANEL_2, fg=TEXT, activebackground="#3a3733",
+                activeforeground=TEXT, relief="flat", bd=0,
+                highlightthickness=0, font=ui_font(12), padx=0, pady=0,
+                width=2,
+            ).grid(row=0, column=i, sticky="ew")
+
+        presets = tk.Frame(self, bg=PANEL)
+        presets.pack(side="bottom", fill="x", padx=5, pady=(3, 1))
+        presets.grid_columnconfigure(0, weight=1)
+        presets.grid_columnconfigure(1, weight=1)
+        for i, phrase in enumerate(CHAT_PRESETS):
+            RoundedButton(
+                presets, phrase, lambda p=phrase: self._send(p),
+                width=122, height=23, bg=PANEL, fill="#33312d",
+                hover="#45423e", fg=MUTED, font=ui_font(8),
+                radius=6,
+            ).grid(row=i // 2, column=i % 2, padx=2, pady=2,
+                   sticky="ew")
+
+        text_wrap = tk.Frame(self, bg=PANEL)
+        text_wrap.pack(side="top", fill="both", expand=True,
+                       padx=6, pady=(4, 3))
+        self.text = tk.Text(
+            text_wrap, bg="#131313", fg=TEXT, relief="flat", bd=0,
+            font=ui_font(9), wrap="word", state="disabled",
+            padx=6, pady=5, height=7, highlightthickness=0,
+        )
+        self.text.pack(side="left", fill="both", expand=True)
+        scroll = tk.Scrollbar(
+            text_wrap, command=self.text.yview, bg="#2b2925",
+            troughcolor="#131313", activebackground="#45423e",
+            relief="flat", bd=0, width=9,
+        )
+        scroll.pack(side="right", fill="y")
+        self.text.configure(yscrollcommand=scroll.set)
+        self.text.tag_configure("time", foreground=DIM, font=ui_font(8))
+        self.text.tag_configure("name", foreground=GREEN,
+                                font=ui_font(9, True))
+        self.text.tag_configure("own", foreground=YELLOW,
+                                font=ui_font(9, True))
+        self.text.tag_configure("msg", foreground=TEXT, font=ui_font(9))
+        self.text.tag_configure("empty", foreground=DIM,
+                                font=ui_font(9))
+
+    def refresh_log(self):
+        try:
+            self.text.configure(state="normal")
+            self.text.delete("1.0", "end")
+            entries = self.app.chat_log[-100:]
+            if not entries:
+                self.text.insert("end", "Пока пусто. Напиши GG.\n", "empty")
+            for stamp, name, message, own in entries:
+                self.text.insert("end", f"{stamp} ", "time")
+                self.text.insert("end", ("Вы" if own else name) + ": ",
+                                 "own" if own else "name")
+                self.text.insert("end", message + "\n", "msg")
+            self.text.configure(state="disabled")
+            self.text.see("end")
+        except tk.TclError:
+            pass
+
+    def _send_event(self, _event=None):
+        self._send(self.entry.get())
+        return "break"
+
+    def _send(self, text):
+        if self.app.send_chat(text):
+            try:
+                self.entry.delete(0, "end")
+            except tk.TclError:
+                pass
+
+    def destroy(self):
+        try:
+            self.app._chat_panels.remove(self)
+        except (AttributeError, ValueError):
+            pass
+        super().destroy()
+
+
 class NetworkOverlay(tk.Toplevel):
     def __init__(self, app, mode="2p", four_window=None):
         super().__init__(app.root)
@@ -8220,7 +8734,7 @@ class NetworkOverlay(tk.Toplevel):
         self._pending_rows = {}
         self.title("Сетевая игра")
         self.configure(bg=ROOT_BG)
-        self.geometry("620x620")
+        self.geometry("900x620")
         self.resizable(False, False)
         try:
             self.attributes("-topmost", True)
@@ -8249,8 +8763,16 @@ class NetworkOverlay(tk.Toplevel):
                       bg=PANEL, fill="#33312d", hover="#45423e", fg=TEXT,
                       font=ui_font(18), radius=8).pack(side="right", padx=14)
 
-        body = tk.Frame(card, bg=PANEL)
-        body.pack(fill="both", expand=True, padx=18)
+        content = tk.Frame(card, bg=PANEL)
+        content.pack(fill="both", expand=True, padx=18)
+
+        body = tk.Frame(content, bg=PANEL)
+        body.pack(side="left", fill="both", expand=True)
+        chat_wrap = tk.Frame(content, bg=PANEL, width=286)
+        chat_wrap.pack(side="right", fill="y", padx=(14, 0))
+        chat_wrap.pack_propagate(False)
+        self.chat_panel = ChatPanel(chat_wrap, self.app)
+        self.chat_panel.pack(fill="both", expand=True)
 
         tk.Label(body, text="Имя", bg=PANEL, fg=MUTED,
                  font=ui_font(10)).pack(anchor="w", pady=(8, 2))
@@ -8361,6 +8883,7 @@ class NetworkOverlay(tk.Toplevel):
             )
             return
         save_player_name(self.name_var.get().strip() or "Игрок")
+        self.app.clear_chat()
         self.session = NetworkSession(
             self.app, self.mode, code,
             self.name_var.get().strip() or "Игрок", host=host,
@@ -8518,6 +9041,47 @@ class NetworkOverlay(tk.Toplevel):
             pass
 
 
+class NetworkChatOverlay(tk.Toplevel):
+    def __init__(self, app):
+        super().__init__(app.root)
+        self.app = app
+        self.title("Чат комнаты")
+        self.configure(bg=ROOT_BG)
+        self.geometry("420x560")
+        self.resizable(False, False)
+        try:
+            self.attributes("-topmost", True)
+            if self.tk.call("tk", "windowingsystem") == "x11":
+                self.attributes("-type", "dialog")
+        except tk.TclError:
+            pass
+        self.transient(app.root)
+        self.protocol("WM_DELETE_WINDOW", self.close)
+        card = tk.Frame(self, bg=PANEL, highlightbackground=BORDER,
+                        highlightthickness=1)
+        card.pack(fill="both", expand=True, padx=12, pady=12)
+        top = tk.Frame(card, bg=PANEL)
+        top.pack(fill="x", padx=10, pady=(8, 0))
+        tk.Label(top, text="ЧАТ КОМНАТЫ", bg=PANEL, fg=TEXT,
+                 font=ui_font(14, True)).pack(side="left")
+        RoundedButton(top, "×", self.close, width=30, height=30,
+                      bg=PANEL, fill="#33312d", hover="#45423e",
+                      fg=TEXT, font=ui_font(15), radius=7).pack(
+            side="right")
+        self.panel = ChatPanel(card, app)
+        self.panel.pack(fill="both", expand=True, padx=8,
+                        pady=(4, 8))
+        self.lift()
+
+    def close(self):
+        if self.app._network_chat_overlay is self:
+            self.app._network_chat_overlay = None
+        try:
+            self.destroy()
+        except tk.TclError:
+            pass
+
+
 class NetworkStatusOverlay(tk.Toplevel):
     def __init__(self, app):
         super().__init__(app.root)
@@ -8580,11 +9144,18 @@ class NetworkStatusOverlay(tk.Toplevel):
             bg=PANEL, fill=RED, hover="#f06a5e", fg="#ffffff",
             font=ui_font(11, True), radius=9,
         ).pack(pady=(14, 4))
+        row = tk.Frame(card, bg=PANEL)
+        row.pack()
         RoundedButton(
-            card, "ЗАКРЫТЬ", self._close_only, width=440, height=32,
+            row, "ЧАТ", self.app.open_chat, width=210, height=32,
+            bg=PANEL, fill=GREEN, hover=GREEN_HOVER, fg=GREEN_TEXT,
+            font=ui_font(10, True), radius=8,
+        ).pack(side="left", padx=(0, 8))
+        RoundedButton(
+            row, "ЗАКРЫТЬ", self._close_only, width=210, height=32,
             bg=PANEL, fill="#33312d", hover="#45423e", fg=TEXT,
             font=ui_font(10, True), radius=8,
-        ).pack()
+        ).pack(side="left")
 
     def _leave(self):
         self.app.close_network()

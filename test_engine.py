@@ -498,6 +498,60 @@ def main():
     check("rect promotion", rect_info["promoted"] is True, rect_info)
     check("rect queen", rect.board[0][5] == "BQ", rect.board[0][5])
 
+    # -------- time stop (2P fun setting) --------
+    ts = ChessGame()
+    ts.time_stop_enabled = True
+    ts.time_stop_charge["w"] = 3
+    ts.make_move(find_move(ts, 6, 4, 4, 4))
+    check("time stop charge after move", ts.time_stop_charge["w"] == 4,
+          ts.time_stop_charge)
+    ts.make_move(find_move(ts, 1, 4, 3, 4))
+    check("time stop ready", ts.time_stop_available() is True)
+    check("time stop grants two moves", ts.time_stop_moves() == 2,
+          ts.time_stop_moves())
+    check("time stop activates", ts.activate_time_stop() == 2)
+    check("time stop starts on owner turn", ts.turn == "w", ts.turn)
+    ts.make_move(find_move(ts, 7, 6, 5, 5))
+    check("time stop keeps turn after first move",
+          ts.turn == "w" and ts.time_stop_left == 1,
+          (ts.turn, ts.time_stop_left))
+    ts.make_move(find_move(ts, 7, 5, 4, 2))
+    check("time stop ends after two moves",
+          ts.turn == "b" and ts.time_stop_active is None
+          and ts.time_stop_left == 0,
+          (ts.turn, ts.time_stop_active, ts.time_stop_left))
+    check("time stop charge resets", ts.time_stop_charge["w"] == 0,
+          ts.time_stop_charge)
+
+    longer = ChessGame()
+    longer.time_stop_enabled = True
+    longer.time_stop_charge["w"] = 6
+    check("time stop longer charge grants three",
+          longer.time_stop_moves() == 3, longer.time_stop_moves())
+    check("time stop longer activates", longer.activate_time_stop() == 3)
+
+    state = longer.to_state()
+    loaded_ts = ChessGame()
+    loaded_ts.load_state(state)
+    check("time stop state roundtrip",
+          loaded_ts.time_stop_enabled and loaded_ts.time_stop_active == "w"
+          and loaded_ts.time_stop_left == 3,
+          (loaded_ts.time_stop_enabled, loaded_ts.time_stop_active,
+           loaded_ts.time_stop_left))
+
+    mate = ChessGame()
+    load_fen(mate, "7k/5Q2/6K1/8/8/8/8/8 w - - 0 1")
+    mate.time_stop_enabled = True
+    mate.time_stop_charge["w"] = 6
+    mate.activate_time_stop()
+    mate_info = mate.make_move(find_move(mate, 1, 5, 1, 6))
+    check("time stop detects mate on an extra move",
+          mate_info["game_over"] and mate_info["result"] == "checkmate"
+          and mate.winner == "w",
+          mate_info)
+    check("time stop clears after mate", mate.time_stop_active is None,
+          mate.time_stop_active)
+
     print("\nALL TESTS PASSED")
 
 

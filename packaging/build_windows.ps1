@@ -5,7 +5,7 @@
 # chesscom_neo folder next to this script.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
-$Version = "1.6.0"
+$Version = "1.7.0"
 $Game = Join-Path (Split-Path $PSScriptRoot -Parent) "chess_upgrader.py"
 $Park = Join-Path (Split-Path $PSScriptRoot -Parent) "park_skins"
 $ParkArgs = @()

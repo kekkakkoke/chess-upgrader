@@ -6,7 +6,7 @@ multi-player chess conventions. No 4playerchess.plus code or assets are
 used; map geometry was implemented from public descriptions and the
 client's publicly served definitions.
 
-## Boards (1.6.1)
+## Boards (1.7.0)
 
 | Group | Map | Size | Notes |
 |---|---|---|---|
@@ -94,7 +94,8 @@ In the 3–5P window:
 Online, the host's map is fixed when the room is created and sent with
 the initial state; guests receive the seat count and colour order.
 Guests cannot change the host's rules. 3P rooms have three seats, 4P
-rooms four seats and 5P rooms five seats.
+rooms four seats and 5P rooms five seats. Room chat works in 3–5P rooms
+as well. Time Stop is a 2-player setting; 3–5P keeps the existing rules.
 
 ## Skins in online play
 
@@ -109,7 +110,7 @@ cannot show the chosen skin. Instead:
 - custom skins are not transferred; the receiver only renders a skin it
   already has and falls back to its own for unknown ids.
 
-## Not implemented in 1.6.1
+## Not implemented in 1.7.0
 
 - teams (2v2 etc.) and team-specific rules;
 - clocks and timeouts;

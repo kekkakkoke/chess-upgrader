@@ -1,6 +1,6 @@
 # Online rooms
 
-This document describes the 1.6.0 online implementation. It is an
+This document describes the 1.7.0 online implementation. It is an
 invite-only, peer-synchronized game over a public MQTT relay. There is
 no game server and no account system.
 
@@ -52,13 +52,16 @@ kinds are:
 | `profile` | a player changed skins; carries the new skin id |
 | `reject` | host refused a request |
 | `leave` | player left |
+| `chat` | lobby/in-game chat text (max 300 chars) |
 
 Every signed message also carries a `skin` field with the sender's
 current skin id. The receiver only uses it to render that player's
 pieces/avatar; unknown ids are ignored. Skins are selected locally and
 are not downloaded from other players.
 
-State messages carry a per-sender `seq`; older duplicates are dropped.
+Chat messages use the same encrypted envelope and are appended to the
+local room log; they are not part of the game state. State messages
+carry a per-sender `seq`; older duplicates are dropped.
 The full state is sent after every action, so a reconnect can resume
 from the latest snapshot.
 
@@ -79,7 +82,7 @@ The broker sees:
 - that some room exists and how active it is.
 
 It cannot see names, moves, chat, board state, room code or account
-data. E2E protects content, not metadata. If metadata is unacceptable,
+data. Chat text is inside the same E2E envelope. E2E protects content, not metadata. If metadata is unacceptable,
 the only stronger option is direct WebRTC with a trusted signaling
 path; that is not implemented because NAT/TURN complexity is high.
 
@@ -100,4 +103,4 @@ path; that is not implemented because NAT/TURN complexity is high.
 envelope encryption. A Firebase Realtime Database, Supabase Realtime or
 self-hosted MQTT adapter can replace the transport while keeping the
 same room code, crypto and message format. This is planned, not part of
-1.6.0.
+1.7.0.
