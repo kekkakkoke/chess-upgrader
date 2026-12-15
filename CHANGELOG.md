@@ -1,6 +1,32 @@
 CHESS: UPGRADER EDITION — CHANGELOG
 ===================================
 
+1.2.0 — 2026-12-15
+------------------
+- Visual refresh toward Chess.com: full-width top bar with the brand,
+  Play / 4 Players / Online tabs and Settings; lighter Chess.com-brown
+  background; cleaner spacing; gold upgrader accent instead of neon
+  yellow; simpler sidebar without duplicate header and tip card.
+- The 4-player screen is now an in-window overlay, matching the skin
+  editor; its board/sidebar are centred and capped for large windows.
+- Chess.com default WAV sound pack downloaded on first run; synthesized
+  fallback retained.
+- Delete saved custom skins from the editor (1.1.1 feature).
+- Low zoom (60%) layout keeps a readable 240px sidebar and 560px main
+  minimum instead of clipping.
+
+1.1.2 — 2026-12-15
+------------------
+- The 4-player game now opens inside the main window as an overlay, like
+  the skin editor, instead of a separate Toplevel window. Esc closes it;
+  resizing the main window keeps the 4P screen on top.
+- Chess.com-style sounds: on first run the app downloads the Chess.com
+  default WAV set into the user's data directory and uses it for move,
+  capture, castle, check, promotion, game end and illegal moves. The
+  files are NOT bundled in the repository or release; if the download is
+  unavailable, the original synthesized sounds remain as fallback.
+  Rights in the Chess.com sounds belong to Chess.com; see NOTICE.
+
 1.1.1 — 2026-12-15
 ------------------
 - The skin editor can now delete a saved custom skin directly, with an

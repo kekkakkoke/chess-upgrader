@@ -9,4 +9,4 @@ Terminal=false
 Categories=Game;BoardGame;
 StartupNotify=true
 X-AppImage-Name=Chess-Upgrader
-X-AppImage-Version=1.1.1
+X-AppImage-Version=1.2.0

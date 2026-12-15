@@ -37,9 +37,9 @@ cd packaging
 Produces, in `packaging/dist/`:
 
 - `chess-upgrader` — onefile binary;
-- `chess-upgrader-1.1.1-linux-x86_64` — named copy;
-- `chess-upgrader_1.1.1_amd64.deb` — manually assembled package;
-- `Chess-Upgrader-1.1.1-x86_64.AppImage`.
+- `chess-upgrader-1.2.0-linux-x86_64` — named copy;
+- `chess-upgrader_1.2.0_amd64.deb` — manually assembled package;
+- `Chess-Upgrader-1.2.0-x86_64.AppImage`.
 
 The `.deb` installs to `/opt/chess-upgrader`, with a `/usr/bin` symlink,
 desktop file and icons. Dependencies are standard X11/font libraries;
@@ -54,7 +54,7 @@ cd packaging
 
 The script installs PyInstaller/Pillow/paho-mqtt/cryptography with the
 current `py` launcher and builds a GUI onefile
-`ChessUpgrader-1.1.1-win64.exe` (no console). The bundled skin folder is
+`ChessUpgrader-1.2.0-win64.exe` (no console). The bundled skin folder is
 taken from `%APPDATA%` or from `packaging/chesscom_neo` if present.
 
 ## Checks
@@ -75,7 +75,7 @@ the Windows exe under Wine or on a real Windows VM.
 ## Publishing
 
 Do **not** commit built binaries to git. Attach them to a GitHub Release
-(tag `v1.1.1`) together with `SHA256SUMS.txt` and `docs/STANDALONE.txt`.
+(tag `v1.2.0`) together with `SHA256SUMS.txt` and `docs/STANDALONE.txt`.
 GitHub's release asset limit is far above these 23–30 MB files; git
 history would only bloat the repository.
 

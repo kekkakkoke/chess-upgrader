@@ -1,7 +1,7 @@
 CHESS: UPGRADER EDITION — STANDALONE BUILDS
 ==========================================
 
-Version: 1.1.1
+Version: 1.2.0
 Date:    2026-12-15
 
 These files are self-contained: Python, Tkinter/Tcl-Tk, Pillow,
@@ -10,10 +10,10 @@ You do NOT need Python, pip, Pillow, internet or any separate assets
 for local play. Online play needs internet, but no accounts.
 
 Files in this folder:
-  chess-upgrader_1.1.1_amd64.deb        Debian/Ubuntu amd64 package
-  Chess-Upgrader-1.1.1-x86_64.AppImage  Linux x86_64 portable AppImage
-  chess-upgrader-1.1.1-linux-x86_64     raw Linux x86_64 executable
-  ChessUpgrader-1.1.1-win64.exe         Windows 10/11 x64 executable
+  chess-upgrader_1.2.0_amd64.deb        Debian/Ubuntu amd64 package
+  Chess-Upgrader-1.2.0-x86_64.AppImage  Linux x86_64 portable AppImage
+  chess-upgrader-1.2.0-linux-x86_64     raw Linux x86_64 executable
+  ChessUpgrader-1.2.0-win64.exe         Windows 10/11 x64 executable
   SHA256SUMS.txt                        checksums
   CHANGELOG.txt                         changes in this version
   chess-upgrader.png / .ico             application icon
@@ -22,7 +22,7 @@ Files in this folder:
   chesscom_neo_skin.zip                 offline Chess.com Neo skin
 
 
-WHAT CHANGED IN 1.1.1
+WHAT CHANGED IN 1.2.0
 ---------------------
 - Online rooms by invitation code for 2 players and 4-player
   free-for-all. Cross-platform: Windows and Linux clients can play
@@ -51,7 +51,7 @@ WHAT CHANGED IN 1.1.1
 
 ONLINE PLAY — QUICK START
 -------------------------
-1. Both players need the same version 1.1.1 and internet.
+1. Both players need the same version 1.2.0 and internet.
 2. One player opens СЕТЬ (or СЕТЕВАЯ ИГРА in the 4P window).
 3. Enter a name and press СОЗДАТЬ. A room code such as
    `K7F2-Q9X4-M3AB` appears. Send it to a friend.
@@ -100,7 +100,7 @@ FOUR-PLAYER FREE-FOR-ALL
   double pawn move and en passant. Online, only the host can change
   them; guests receive the host's settings with the state.
 - Teams, clocks, bots, the other 4playerchess.plus board shapes and
-  3/5/6+ player formats are NOT in 1.1.1 yet. The two cross boards and
+  3/5/6+ player formats are NOT in 1.2.0 yet. The two cross boards and
   free-for-all are implemented.
 
 The map/rule set is an independent implementation inspired by public
@@ -115,17 +115,21 @@ Settings → Игра:
   Анимации Chess.com  on/off
   Набор: Chess.com; Duolingo and Discord packs are planned.
 
-The animations are local canvas effects, not Chess.com files. Sounds
-are generated WAVs (sine/noise) written to the user data directory on
-first start. On Linux playback uses paplay/pw-play/aplay/ffplay; on
-Windows winsound; on macOS afplay. If no player exists, the game stays
-silent. No copyrighted Chess.com audio or art is bundled.
+The animations are local canvas effects, not Chess.com files. The game
+ships with synthesized WAV fallbacks. On first run, if the sound pack is
+missing, it downloads the Chess.com default WAV set from a public
+community mirror into `sounds/chesscom/` in the user data directory and
+uses those files. They are NOT included in the repository or release.
+If the download fails, the synthesized sounds remain. Rights in the
+Chess.com sounds belong to Chess.com; check their terms. Playback uses
+paplay/pw-play/aplay/ffplay on Linux, winsound on Windows and afplay on
+macOS.
 
 
 LINUX — .deb (Debian / Ubuntu / derivatives, amd64)
 --------------------------------------------------
 Install:
-  sudo apt install ./chess-upgrader_1.1.1_amd64.deb
+  sudo apt install ./chess-upgrader_1.2.0_amd64.deb
 
 Run from the menu "Chess: Upgrader Edition" or:
   chess-upgrader
@@ -140,17 +144,17 @@ Uninstall:
 
 LINUX — AppImage (x86_64)
 -------------------------
-  chmod +x Chess-Upgrader-1.1.1-x86_64.AppImage
-  ./Chess-Upgrader-1.1.1-x86_64.AppImage
+  chmod +x Chess-Upgrader-1.2.0-x86_64.AppImage
+  ./Chess-Upgrader-1.2.0-x86_64.AppImage
 
 If FUSE 2 is missing:
-  ./Chess-Upgrader-1.1.1-x86_64.AppImage --appimage-extract-and-run
+  ./Chess-Upgrader-1.2.0-x86_64.AppImage --appimage-extract-and-run
 
 
 LINUX — raw executable (x86_64)
 -------------------------------
-  chmod +x chess-upgrader-1.1.1-linux-x86_64
-  ./chess-upgrader-1.1.1-linux-x86_64
+  chmod +x chess-upgrader-1.2.0-linux-x86_64
+  ./chess-upgrader-1.2.0-linux-x86_64
 
 No FUSE. Needs the usual X11/font libraries of a Tk application.
 
@@ -158,7 +162,7 @@ No FUSE. Needs the usual X11/font libraries of a Tk application.
 WINDOWS 10/11 (x64)
 -------------------
 Double-click:
-  ChessUpgrader-1.1.1-win64.exe
+  ChessUpgrader-1.2.0-win64.exe
 
 No installer. SmartScreen may warn because the file is unsigned:
   More info → Run anyway.

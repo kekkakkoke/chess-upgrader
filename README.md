@@ -24,7 +24,9 @@ Windows and Linux clients can play together. No account is required.
   редактор с удалением сохранённых скинов. Пользовательские скины лежат вне репозитория.
 - **4-player free-for-all:** Classic Cross 14×14 и Grand Cross 16×16,
   четыре армии, ход по часовой, очки за взятия, мат/пат выбивает армию,
-  серые фигуры остаются на доске, побеждает последняя армия.
+  серые фигуры остаются на доске, побеждает последняя армия. Стол
+  открывается внутри главного окна, как редактор скинов, а не отдельным
+  окном.
 - **Онлайн по комнате:** код приглашения, подтверждение хостом,
   E2E-шифрование (AES-GCM) и подписи Ed25519. Публичный MQTT-релей,
   без своего сервера. 2 игрока и 4-player FFA.
@@ -32,8 +34,12 @@ Windows and Linux clients can play together. No account is required.
   взятие. Стиль переключается в настройках; Duolingo/Discord паки
   запланированы.
 - **Звуки:** ход, взятие, рокировка, шах, превращение, победа,
-  поражение, ничья, запрещённый ход, уведомление. Синтезированы
-  локально; оригинальные файлы Chess.com не используются.
+  поражение, ничья, запрещённый ход, уведомление. При первом запуске
+  игра скачивает готовый Chess.com-пак WAV в пользовательские данные;
+  в репозитории/релизе этих файлов нет. Если скачать не удалось,
+  используются синтезированные WAV.
+- **Chess.com-стиль:** верхняя панель с брендом и навигацией, тёмный
+  шахматный фон, чистый сайдбар, золотой акцент апгрейдера.
 - **Адаптивное окно:** resize, F11 fullscreen, масштаб UI 60–100%,
   настройки и оверлеи масштабируются вместе с окном.
 - **Офлайн:** локальная игра, скины, редактор и настройки работают без
@@ -46,10 +52,10 @@ Windows and Linux clients can play together. No account is required.
 
 | Платформа | Файл |
 |---|---|
-| Debian / Ubuntu amd64 | `chess-upgrader_1.1.1_amd64.deb` |
-| Linux AppImage | `Chess-Upgrader-1.1.1-x86_64.AppImage` |
-| Linux без FUSE | `chess-upgrader-1.1.1-linux-x86_64` |
-| Windows 10/11 x64 | `ChessUpgrader-1.1.1-win64.exe` |
+| Debian / Ubuntu amd64 | `chess-upgrader_1.2.0_amd64.deb` |
+| Linux AppImage | `Chess-Upgrader-1.2.0-x86_64.AppImage` |
+| Linux без FUSE | `chess-upgrader-1.2.0-linux-x86_64` |
+| Windows 10/11 x64 | `ChessUpgrader-1.2.0-win64.exe` |
 
 Внутри каждой сборки лежат Python, Tk, Pillow, paho-mqtt,
 cryptography и скин Chess.com Neo. Для локальной игры ничего
@@ -83,7 +89,7 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 ## Онлайн-игра
 
-1. Оба игрока запускают **одну и ту же версию** (1.1.1).
+1. Оба игрока запускают **одну и ту же версию** (1.2.0).
 2. Главное окно → **СЕТЬ** (2P) или **4P → СЕТЕВАЯ ИГРА** (4P).
 3. Один игрок вводит имя и нажимает **СОЗДАТЬ**. Появляется код вида
    `TURC-6JNA-H74E`; передайте его другу.
@@ -143,7 +149,7 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 | ![Animation](docs/screenshots/animation.png) | ![Settings](docs/screenshots/settings.png) |
 | Анимация хода | Настройки звука/анимаций |
 | ![Online room](docs/screenshots/online-room.png) | ![Four-player](docs/screenshots/four-player.png) |
-| Комната по коду | 4-player Classic/Grand Cross |
+| Комната по коду | 4-player Classic/Grand Cross в главном окне |
 
 ![Удаление скина](docs/screenshots/editor-delete.png)
 
@@ -213,7 +219,7 @@ packaging/
 .github/workflows/tests.yml
 ```
 
-## Ограничения 1.1.1
+## Ограничения 1.2.0
 
 - Только free-for-all; команды и часы не реализованы.
 - Две карты (Classic/Grand Cross), не все 15 карт 4playerchess.plus.
@@ -221,8 +227,9 @@ packaging/
   приглашение по коду.
 - Нет переноса хоста; публичный релей без SLA.
 - 4P — классические FFA-шахматы; апгрейдер остаётся в 2P-режиме.
-- Оригинальные ассеты/звуки Chess.com не копируются: анимации и звуки
-  сделаны самостоятельно в похожем стиле.
+- Звуки Chess.com скачиваются при первом запуске в данные пользователя,
+  а не лежат в репозитории; права на них принадлежат Chess.com. Анимации
+  нарисованы самостоятельно на Tk canvas. См. NOTICE.
 - macOS `.app` не собран (PyInstaller не кросс-компилирует macOS с
   Linux); исходник запускается на macOS.
 

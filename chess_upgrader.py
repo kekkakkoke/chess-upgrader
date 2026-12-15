@@ -70,7 +70,7 @@ except Exception:
 # ============================================================
 
 APP_TITLE = "Chess: Upgrader Edition"
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.2.0"
 BOARD_SIZE = 640
 CELL = BOARD_SIZE // 8
 WINDOW_W = 1174
@@ -93,25 +93,26 @@ MAX_UI_ZOOM = 100
 PIECE_IMAGE_SIZE = 256
 
 # Chess.com-inspired dark palette
-ROOT_BG = "#1b1a18"
-PANEL = "#262421"
-PANEL_2 = "#302e2b"
+ROOT_BG = "#312e2b"
+TOPBAR_BG = "#1e1c1a"
+PANEL = "#272522"
+PANEL_2 = "#2f2c29"
 PANEL_DARK = "#1c1b19"
 CARD_BG = "#2b2926"
-BORDER = "#3d3a36"
+BORDER = "#403d39"
 TEXT = "#f5f4f2"
-MUTED = "#a5a19a"
-DIM = "#7c7871"
+MUTED = "#a6a29b"
+DIM = "#77736c"
 GREEN = "#81b64c"
 GREEN_HOVER = "#9acb5f"
 GREEN_DARK = "#5f8b36"
 GREEN_TEXT = "#16240d"
-YELLOW = "#ffd400"
-YELLOW_HOVER = "#ffe14a"
-YELLOW_DARK = "#c7a400"
-ORANGE = "#ff8a00"
-RED = "#e2584c"
-RED_DARK = "#8f3129"
+YELLOW = "#f0b232"
+YELLOW_HOVER = "#ffc857"
+YELLOW_DARK = "#b8861f"
+ORANGE = "#e8933a"
+RED = "#d9534f"
+RED_DARK = "#9c2f2b"
 LIGHT_SQUARE = "#eeeed2"
 DARK_SQUARE = "#769656"
 SELECTED = "#f6f669"
@@ -863,8 +864,25 @@ def piece_font(size):
     return (PIECE_FAMILY, -size)
 
 
+CHESSCOM_SOUND_BASE = (
+    "https://raw.githubusercontent.com/Orivoir/"
+    "scraping-sound-effects-chess.com/main/assets/default/"
+)
+CHESSCOM_SOUND_FILES = {
+    "move": "move-self.wav",
+    "capture": "capture.wav",
+    "castle": "castle.wav",
+    "check": "move-check.wav",
+    "promote": "promote.wav",
+    "win": "game-end.wav",
+    "lose": "game-end.wav",
+    "draw": "game-end.wav",
+    "illegal": "illegal.wav",
+}
+
+
 class SoundManager:
-    """Small synthesized sounds, played by the OS without extra packages."""
+    """Chess.com-style sounds, with locally synthesized fallbacks."""
 
     NAMES = ("move", "capture", "castle", "check", "promote", "win",
              "lose", "draw", "illegal", "notify")
@@ -872,9 +890,71 @@ class SoundManager:
     def __init__(self, settings):
         self.settings = settings
         self.dir = DATA_DIR / "sounds"
+        self.pack_dir = self.dir / "chesscom"
         self._ready = False
         self._player = None
         self._ensure_files()
+
+    # ---------- Chess.com sound pack ----------
+
+    def has_pack(self):
+        for name in CHESSCOM_SOUND_FILES:
+            path = self.pack_dir / (name + ".wav")
+            try:
+                if not path.is_file() or path.stat().st_size < 1000:
+                    return False
+            except OSError:
+                return False
+        return True
+
+    def download_pack(self):
+        """Download the Chess.com default WAVs into the user's data folder.
+
+        The files are not redistributed in the repository or release; this
+        is a first-run convenience with a synthesized fallback.
+        """
+        try:
+            self.pack_dir.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return False
+        cache = {}
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "Accept": "audio/wav,audio/*;q=0.9,*/*;q=0.5",
+        }
+        for name, source in CHESSCOM_SOUND_FILES.items():
+            target = self.pack_dir / (name + ".wav")
+            try:
+                if target.is_file() and target.stat().st_size > 1000:
+                    continue
+            except OSError:
+                pass
+            data = cache.get(source)
+            if data is None:
+                url = CHESSCOM_SOUND_BASE + source
+                try:
+                    request = urllib.request.Request(url, headers=headers)
+                    with urllib.request.urlopen(request, timeout=20) as response:
+                        data = response.read(2 * 1024 * 1024 + 1)
+                except Exception:
+                    return False
+                if not data or len(data) > 2 * 1024 * 1024 or data[:4] != b"RIFF":
+                    return False
+                cache[source] = data
+            tmp = target.with_suffix(".tmp")
+            try:
+                tmp.write_bytes(data)
+                os.replace(tmp, target)
+            except OSError:
+                try:
+                    tmp.unlink()
+                except OSError:
+                    pass
+                return False
+        return self.has_pack()
 
     # ---------- synthesis ----------
 
@@ -987,7 +1067,9 @@ class SoundManager:
             return
         if name not in self.NAMES:
             return
-        path = self.dir / (name + ".wav")
+        path = self.pack_dir / (name + ".wav")
+        if not path.is_file():
+            path = self.dir / (name + ".wav")
         if not path.is_file():
             return
         kind, player = self._find_player()
@@ -1212,6 +1294,7 @@ class GameSettings:
         # Sound / animation packs
         self.sound_enabled = True
         self.sound_volume = 80
+        self.sound_pack = "chesscom"
         self.animations_enabled = True
         self.animation_pack = "chesscom"
         self.animation_ms = 130
@@ -4613,6 +4696,8 @@ class ChessApp:
         for attr in ("sound_enabled", "animations_enabled"):
             if isinstance(state.get(attr), bool):
                 setattr(self.settings, attr, state[attr])
+        if state.get("sound_pack") in ("chesscom", "synth"):
+            self.settings.sound_pack = state["sound_pack"]
         for attr in ("four_auto_queen", "four_points", "four_castling",
                      "four_double_pawn", "four_en_passant"):
             if isinstance(state.get(attr), bool):
@@ -4692,6 +4777,25 @@ class ChessApp:
         self.refresh()
         self._poll_after = self.root.after(120, self._poll_tasks)
         self._auto_after = self.root.after(350, self._maybe_auto_import_chesscom)
+        if (self.settings.sound_pack == "chesscom"
+                and self.settings.sound_enabled
+                and not self.sound.has_pack()):
+            self.root.after(1400, self._download_sound_pack)
+
+    def _download_sound_pack(self):
+        if (self.settings.sound_pack != "chesscom"
+                or not self.settings.sound_enabled
+                or self.sound.has_pack()):
+            return
+        self.run_background(self.sound.download_pack,
+                            self._sound_pack_done)
+
+    def _sound_pack_done(self, ok, error):
+        if ok:
+            self.toast("Звуки Chess.com загружены", GREEN, 1800)
+        else:
+            self.toast("Звуки Chess.com недоступны — используется синтез",
+                       YELLOW, 3000)
 
     def _set_window_icon(self):
         icon = resource_path("chess-upgrader.png")
@@ -4725,18 +4829,25 @@ class ChessApp:
         self.rules_var = tk.StringVar(value="")
 
         main_w = max(720, int(BASE_MAIN_W * self.S))
-        main_h = max(500, int(BASE_MAIN_H * self.S))
+        main_h = max(560, int(BASE_MAIN_H * self.S))
+        topbar_h = max(46, int(58 * self.S))
+        content_h = max(360, main_h - topbar_h)
         bar_h = max(20, int(BASE_BAR * self.S))
         bar_gap = max(2, int(BASE_BAR_GAP * self.S))
-        board_px = max(180, main_h - 2 * bar_h - 2 * bar_gap)
+        board_px = max(180, content_h - 2 * bar_h - 2 * bar_gap)
         rail_w = max(90, int(BASE_RAIL_W * self.S))
         gap = max(6, int(BASE_GAP * self.S))
-        side_w = max(120, main_w - rail_w - 2 * gap - board_px)
+        side_cap = max(240, int(330 * self.S))
+        side_w = max(240, min(side_cap,
+                              main_w - rail_w - 2 * gap - board_px))
+        content_w = rail_w + board_px + side_w + 2 * gap
+        main_w = max(720, content_w)
 
         self.cell = board_px / 8.0
         self.board_px = board_px
         self._metrics = {
-            "main_w": main_w, "main_h": main_h, "bar_h": bar_h,
+            "main_w": main_w, "main_h": main_h, "topbar_h": topbar_h,
+            "content_h": content_h, "bar_h": bar_h,
             "bar_gap": bar_gap, "board_px": board_px, "rail_w": rail_w,
             "gap": gap, "side_w": side_w,
         }
@@ -4746,21 +4857,31 @@ class ChessApp:
         self.main.place(relx=0.5, rely=0.5, anchor="center")
         self.main.pack_propagate(False)
 
+        self.topbar = tk.Frame(self.main, bg=TOPBAR_BG, height=topbar_h)
+        self.topbar.pack(fill="x")
+        self.topbar.pack_propagate(False)
+        self._build_topbar()
+        tk.Frame(self.main, bg=BORDER, height=max(1, self._px(1))).pack(
+            fill="x")
+
+        content = tk.Frame(self.main, bg=ROOT_BG)
+        content.pack(fill="both", expand=True)
+
         self.skin_rail = tk.Frame(
-            self.main, bg=PANEL, width=rail_w, height=main_h,
+            content, bg=PANEL, width=rail_w, height=content_h,
         )
         self.skin_rail.pack(side="left", fill="y")
         self.skin_rail.pack_propagate(False)
         self._build_skin_rail()
-        tk.Frame(self.main, bg=ROOT_BG, width=gap).pack(side="left", fill="y")
+        tk.Frame(content, bg=ROOT_BG, width=gap).pack(side="left", fill="y")
 
-        self.board_col = tk.Frame(self.main, bg=ROOT_BG,
-                                  width=board_px, height=main_h)
+        self.board_col = tk.Frame(content, bg=ROOT_BG,
+                                  width=board_px, height=content_h)
         self.board_col.pack(side="left", fill="y")
         self.board_col.pack_propagate(False)
 
-        self.side = tk.Frame(self.main, bg=PANEL, width=side_w,
-                             height=main_h)
+        self.side = tk.Frame(content, bg=PANEL, width=side_w,
+                             height=content_h)
         self.side.pack(side="left", fill="y", padx=(gap, 0))
         self.side.pack_propagate(False)
 
@@ -4783,6 +4904,59 @@ class ChessApp:
 
         self._build_side_panel()
         self._bind_board_events()
+
+    def _build_topbar(self):
+        px = self._px
+        sf = self._sf
+        bar = self.topbar
+        brand = tk.Frame(bar, bg=TOPBAR_BG)
+        brand.pack(side="left", padx=(px(16), 0))
+        logo = tk.Canvas(brand, width=px(34), height=px(34),
+                         bg=TOPBAR_BG, highlightthickness=0, bd=0)
+        logo.pack(side="left")
+        round_rect(logo, px(1), px(1), px(33), px(33), px(8),
+                   fill=GREEN, outline="")
+        logo.create_text(px(17), px(17), text="♞",
+                         font=piece_font(max(10, px(25))),
+                         fill="#ffffff")
+        titles = tk.Frame(brand, bg=TOPBAR_BG)
+        titles.pack(side="left", padx=(px(9), 0))
+        tk.Label(titles, text="CHESS", bg=TOPBAR_BG, fg=TEXT,
+                 font=sf(17, True)).pack(anchor="w")
+        tk.Label(titles, text="UPGRADER EDITION", bg=TOPBAR_BG,
+                 fg=GREEN, font=sf(8, True)).pack(anchor="w")
+
+        nav = tk.Frame(bar, bg=TOPBAR_BG)
+        nav.pack(side="left", padx=(px(26), 0))
+        RoundedButton(
+            nav, "ИГРАТЬ", lambda: None, width=px(92), height=max(24, px(32)),
+            bg=TOPBAR_BG, fill=GREEN, hover=GREEN_HOVER,
+            fg=GREEN_TEXT, font=sf(9, True), radius=px(7),
+            border=GREEN,
+        ).pack(side="left")
+        RoundedButton(
+            nav, "4 ИГРОКА", self.open_four,
+            width=px(104), height=max(24, px(32)),
+            bg=TOPBAR_BG, fill="#2a2825", hover="#3a3733", fg=TEXT,
+            font=sf(9, True), radius=px(7),
+        ).pack(side="left", padx=(px(6), 0))
+        RoundedButton(
+            nav, "СЕТЬ", self.open_network,
+            width=px(76), height=max(24, px(32)),
+            bg=TOPBAR_BG, fill="#2a2825", hover="#3a3733", fg=TEXT,
+            font=sf(9, True), radius=px(7),
+        ).pack(side="left", padx=(px(6), 0))
+
+        right = tk.Frame(bar, bg=TOPBAR_BG)
+        right.pack(side="right", padx=(0, px(14)))
+        tk.Label(right, text=f"v{APP_VERSION}", bg=TOPBAR_BG, fg="#6f6a63",
+                 font=sf(8)).pack(side="right", padx=(px(10), 0))
+        RoundedButton(
+            right, "НАСТРОЙКИ", self.open_settings,
+            width=px(106), height=max(24, px(32)),
+            bg=TOPBAR_BG, fill="#2a2825", hover="#3a3733", fg=TEXT,
+            font=sf(8, True), radius=px(7),
+        ).pack(side="right")
 
     # ---------- scaling / resize ----------
 
@@ -4849,6 +5023,11 @@ class ChessApp:
                     overlay.frame.lift()
                 except tk.TclError:
                     pass
+        if self.four_window is not None:
+            try:
+                self.four_window.lift()
+            except tk.TclError:
+                pass
 
     def _rebuild_main(self):
         if self._rebuilding:
@@ -4889,22 +5068,13 @@ class ChessApp:
         px = self._px
         sf = self._sf
         card_w = px(146)
-        header = tk.Frame(self.skin_rail, bg=PANEL, height=px(62))
-        header.pack(fill="x", padx=px(12), pady=(px(14), px(4)))
+        header = tk.Frame(self.skin_rail, bg=PANEL, height=px(52))
+        header.pack(fill="x", padx=px(14), pady=(px(14), px(4)))
         header.pack_propagate(False)
-
-        icon = tk.Canvas(header, width=px(30), height=px(30), bg=PANEL,
-                         highlightthickness=0, bd=0)
-        icon.pack(side="left")
-        round_rect(icon, px(1), px(1), px(29), px(29), px(8),
-                   fill="#1f1e1c", outline=BORDER,
-                   width=max(1, px(1)))
-        icon.create_oval(px(8), px(12), px(14), px(18), fill=GREEN, outline="")
-        icon.create_oval(px(16), px(8), px(22), px(14), fill=YELLOW, outline="")
-        icon.create_oval(px(16), px(17), px(22), px(23), fill=RED, outline="")
-
+        tk.Frame(header, bg=GREEN, width=max(2, px(3)),
+                 height=px(22)).pack(side="left", pady=px(4))
         titles = tk.Frame(header, bg=PANEL)
-        titles.pack(side="left", padx=(px(8), 0))
+        titles.pack(side="left", padx=(px(9), 0))
         tk.Label(titles, text="СКИНЫ", bg=PANEL, fg=TEXT,
                  font=sf(13, True)).pack(anchor="w")
         tk.Label(titles, text="коллекция фигур", bg=PANEL, fg=MUTED,
@@ -5215,7 +5385,7 @@ class ChessApp:
     def _overlay_open(self):
         return bool(self._upgrader or self._settings_overlay
                     or self._import_overlay or self._editor
-                    or self._network_overlay
+                    or self._network_overlay or self.four_window
                     or self._promotion is not None)
 
     def open_import(self):
@@ -5306,40 +5476,10 @@ class ChessApp:
         S = self.S
         side_w = self._metrics["side_w"]
 
-        header = tk.Frame(self.side, bg=PANEL, height=px(58))
-        header.pack(fill="x", padx=px(16), pady=(px(14), px(6)))
-        header.pack_propagate(False)
-
-        logo = tk.Canvas(header, width=px(38), height=px(38), bg=PANEL,
-                         highlightthickness=0, bd=0)
-        logo.pack(side="left")
-        round_rect(logo, px(1), px(1), px(37), px(37), px(9),
-                   fill=GREEN, outline="")
-        logo.create_text(px(19), px(19), text="♞",
-                         font=piece_font(max(1, int(round(26 * S)))),
-                         fill="#ffffff")
-
-        titles = tk.Frame(header, bg=PANEL)
-        titles.pack(side="left", padx=(px(10), 0))
-        tk.Label(titles, text="CHESS", bg=PANEL, fg=TEXT,
-                 font=sf(18, True)).pack(anchor="w")
-        tk.Label(titles, text=f"UPGRADER EDITION · v{APP_VERSION}", bg=PANEL,
-                 fg=GREEN, font=sf(8, True)).pack(anchor="w")
-        RoundedButton(
-            header, "4P", self.open_four, width=px(38), height=px(28),
-            bg=PANEL, fill="#33312d", hover="#45423e", fg=TEXT,
-            font=sf(9, True), radius=px(7),
-        ).pack(side="right", padx=(px(4), 0))
-        RoundedButton(
-            header, "СЕТЬ", self.open_network, width=px(46), height=px(28),
-            bg=PANEL, fill="#33312d", hover="#45423e", fg=TEXT,
-            font=sf(8, True), radius=px(7),
-        ).pack(side="right", padx=(px(4), 0))
-
         status_card = tk.Frame(self.side, bg=PANEL_2,
                                highlightbackground=BORDER,
                                highlightthickness=max(1, px(1)))
-        status_card.pack(fill="x", padx=px(12), pady=(px(8), px(10)))
+        status_card.pack(fill="x", padx=px(12), pady=(px(14), px(10)))
         self.status_accent = tk.Frame(status_card, bg=GREEN,
                                       width=max(1, px(3)))
         self.status_accent.pack(side="left", fill="y")
@@ -5401,16 +5541,19 @@ class ChessApp:
         self.upgrade_state_label.pack(anchor="w")
         # Both sides are shown so that after your capture the panel still
         # proves that your cooldown went down, even though the turn passed.
+        side_text_wrap = max(100, side_w - px(28))
         self.cooldown_label = tk.Label(
             up_inner, text="", bg="#131313", fg="#777369",
-            font=sf(8),
+            font=sf(8), justify="left", anchor="w",
+            wraplength=side_text_wrap,
         )
-        self.cooldown_label.pack(anchor="w", pady=(px(2), 0))
+        self.cooldown_label.pack(fill="x", pady=(px(2), 0))
         self.chances_summary_label = tk.Label(
             up_inner, text="", bg="#131313", fg="#777369",
-            font=sf(8),
+            font=sf(8), justify="left", anchor="w",
+            wraplength=side_text_wrap,
         )
-        self.chances_summary_label.pack(anchor="w", pady=(px(3), 0))
+        self.chances_summary_label.pack(fill="x", pady=(px(3), 0))
 
         tk.Frame(self.side, bg=BORDER, height=max(1, px(1))).pack(
             fill="x", padx=px(16), pady=(px(2), px(10))
@@ -5422,21 +5565,12 @@ class ChessApp:
                  font=sf(9), justify="left", anchor="w",
                  wraplength=max(100, side_w - px(32))).pack(
             fill="x", padx=px(16))
-
-        tip = tk.Frame(self.side, bg=PANEL_2, highlightbackground=BORDER,
-                       highlightthickness=max(1, px(1)))
-        tip.pack(fill="x", padx=px(16), pady=(px(14), 0))
-        tip_inner = tk.Frame(tip, bg=PANEL_2)
-        tip_inner.pack(fill="x", padx=px(12), pady=px(9))
-        tk.Label(tip_inner, text="СОВЕТ", bg=PANEL_2, fg=GREEN,
-                 font=sf(8, True)).pack(anchor="w")
-        tk.Label(
-            tip_inner,
-            text="Чем дороже фигура в ставке, тем выше шанс апгрейда.",
-            bg=PANEL_2, fg=MUTED, font=sf(9),
-            justify="left", anchor="w",
-            wraplength=max(80, side_w - px(64)),
-        ).pack(anchor="w", pady=(px(2), 0))
+        tk.Label(self.side,
+                 text="Чем дороже фигура в ставке, тем выше шанс.",
+                 bg=PANEL, fg="#6f6a63", font=sf(9),
+                 justify="left", anchor="w",
+                 wraplength=max(100, side_w - px(32))).pack(
+            fill="x", padx=px(16), pady=(px(10), 0))
 
         footer = tk.Frame(self.side, bg=PANEL)
         footer.pack(side="bottom", fill="x", padx=px(16),
@@ -5445,23 +5579,12 @@ class ChessApp:
                  bg=PANEL, fg="#85817b", font=sf(8),
                  justify="left", anchor="w").pack(side="bottom",
                                                   anchor="w", pady=(px(8), 0))
-        row = tk.Frame(footer, bg=PANEL)
-        row.pack(fill="x")
-        footer_btn_w = max(70, (side_w - px(32) - px(8)) // 2)
-        settings_btn = RoundedButton(
-            row, "НАСТРОЙКИ", self.open_settings,
-            width=footer_btn_w, height=px(40),
-            bg=PANEL, fill="#33312d", hover="#45423e", fg=TEXT,
-            font=sf(9, True), radius=px(10),
-        )
-        settings_btn.pack(side="left")
-        restart_btn = RoundedButton(
-            row, "НОВАЯ ПАРТИЯ", self.restart_game,
-            width=footer_btn_w, height=px(40),
+        RoundedButton(
+            footer, "НОВАЯ ПАРТИЯ", self.restart_game,
+            width=max(160, side_w - px(32)), height=px(40),
             bg=PANEL, fill=GREEN, hover=GREEN_HOVER, fg=GREEN_TEXT,
-            font=sf(9, True), radius=px(10),
-        )
-        restart_btn.pack(side="right")
+            font=sf(10, True), radius=px(8),
+        ).pack()
 
     # ---------- bindings ----------
 
@@ -5562,10 +5685,14 @@ class ChessApp:
             self._editor.close()
         elif self._import_overlay:
             self._import_overlay.close()
+        elif self._network_overlay:
+            self._network_overlay.close()
         elif self._upgrader:
             self._upgrader.close()
         elif self._settings_overlay:
             self._settings_overlay.close()
+        elif self.four_window:
+            self.four_window.close()
         elif self._banner:
             self._dismiss_banner()
         elif self._is_fullscreen:
@@ -6191,7 +6318,8 @@ class ChessApp:
                 YELLOW, 3200,
             )
             return
-        if self._overlay_open():
+        if self._overlay_open() and not (mode == "4p"
+                                         and four_window is not None):
             return
         self._network_overlay = NetworkOverlay(self, mode, four_window)
 
@@ -6354,6 +6482,7 @@ class ChessApp:
             "ui_scale": self.settings.ui_scale,
             "sound_enabled": bool(self.settings.sound_enabled),
             "sound_volume": int(self.settings.sound_volume),
+            "sound_pack": self.settings.sound_pack,
             "animations_enabled": bool(self.settings.animations_enabled),
             "four_map": self.settings.four_map,
             "four_auto_queen": bool(self.settings.four_auto_queen),
@@ -7101,7 +7230,7 @@ class NetworkOverlay(tk.Toplevel):
                 self.attributes("-type", "dialog")
         except tk.TclError:
             pass
-        self.transient(four_window or app.root)
+        self.transient(app.root)
         self.protocol("WM_DELETE_WINDOW", self.close)
         self._build()
         self.lift()
@@ -7353,7 +7482,7 @@ class NetworkStatusOverlay(tk.Toplevel):
                 self.attributes("-type", "dialog")
         except tk.TclError:
             pass
-        self.transient(app.four_window or app.root)
+        self.transient(app.root)
         self._build()
         self.lift()
 
@@ -7427,9 +7556,11 @@ class NetworkStatusOverlay(tk.Toplevel):
 # FOUR-PLAYER WINDOW
 # ============================================================
 
-class FourPlayerWindow(tk.Toplevel):
+class FourPlayerWindow(tk.Frame):
+    """Four-player screen, shown as an in-window overlay like the editor."""
+
     def __init__(self, app):
-        super().__init__(app.root)
+        super().__init__(app.root, bg=ROOT_BG)
         self.app = app
         self.settings = app.settings
         self.game = FourPlayerGame(self.settings.four_map)
@@ -7441,29 +7572,14 @@ class FourPlayerWindow(tk.Toplevel):
         self._result_frame = None
         self.network = None
         self.my_color = None
+        self._win_w = max(1000, app.root.winfo_width())
+        self._win_h = max(720, app.root.winfo_height())
 
-        self.title(f"4 Player Chess — {APP_TITLE} — v{APP_VERSION}")
-        self.configure(bg=ROOT_BG)
-        screen_w = self.winfo_screenwidth()
-        screen_h = self.winfo_screenheight()
-        self._win_w = min(1280, max(1040, screen_w - 100))
-        self._win_h = min(900, max(760, screen_h - 110))
-        x = max(0, (screen_w - self._win_w) // 2)
-        y = max(0, (screen_h - self._win_h) // 2)
-        self.geometry(f"{self._win_w}x{self._win_h}+{x}+{y}")
-        self.minsize(1000, 720)
-        try:
-            if self.tk.call("tk", "windowingsystem") == "x11":
-                self.attributes("-type", "dialog")
-        except tk.TclError:
-            pass
-        self.transient(app.root)
-        self.protocol("WM_DELETE_WINDOW", self.close)
-        self.bind("<Escape>", lambda _event: self.close())
-
+        self.place(x=0, y=0, relwidth=1, relheight=1)
         self._build()
         self.refresh()
         self.lift()
+        self.focus_set()
 
     def _apply_settings(self):
         self.game.auto_queen = bool(self.settings.four_auto_queen)
@@ -7496,11 +7612,16 @@ class FourPlayerWindow(tk.Toplevel):
         body = tk.Frame(self, bg=ROOT_BG)
         body.pack(fill="both", expand=True, padx=18, pady=(10, 16))
 
-        board_px = min(self._win_h - 110, self._win_w - 360)
+        board_px = min(self._win_h - 110, self._win_w - 360, 1000)
         board_px = max(560, int(board_px))
+        side_w = max(300, min(380, self._win_w - board_px - 80))
         self.cell = board_px / float(self.game.size)
         self.board_px = board_px
-        board_wrap = tk.Frame(body, bg=ROOT_BG, width=board_px,
+        self._content = tk.Frame(body, bg=ROOT_BG,
+                                 width=board_px + 16 + side_w,
+                                 height=board_px)
+        self._content.place(relx=0.5, rely=0.5, anchor="center")
+        board_wrap = tk.Frame(self._content, bg=ROOT_BG, width=board_px,
                               height=board_px)
         board_wrap.pack(side="left", fill="y")
         board_wrap.pack_propagate(False)
@@ -7512,8 +7633,9 @@ class FourPlayerWindow(tk.Toplevel):
         self.canvas.bind("<Motion>", self._on_motion)
         self.canvas.bind("<Leave>", lambda _e: self.canvas.configure(cursor=""))
 
-        self.side = tk.Frame(body, bg=PANEL, width=320)
-        self.side.pack(side="left", fill="both", expand=True, padx=(16, 0))
+        self.side = tk.Frame(self._content, bg=PANEL, width=side_w,
+                             height=board_px)
+        self.side.pack(side="left", fill="y", padx=(16, 0))
         self.side.pack_propagate(False)
 
         tk.Label(self.side, text="СТОЛ", bg=PANEL, fg=MUTED,
