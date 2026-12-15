@@ -37,10 +37,14 @@ WHAT CHANGED IN 1.6.0
 - Drag-and-drop: press and hold a piece, drag to a square, release.
   Works in 2P and 3-5P, including online games on your turn. Click-
   click remains; an invalid drop keeps the piece selected.
-- Animation packs are visibly different: Chess.com smooth cubic,
-  Duolingo 230 ms with overshoot/hop, Park fast 100 ms. Switching the
-  sound pack plays that pack's move sample.
+- Animation packs follow the originals more closely: Chess.com smooth
+  150 ms cubic, Duolingo 230 ms overshoot, Park 200 ms quad. The
+  invented vertical hop was removed; a captured piece stays visible
+  until the moving piece lands. Switching the sound pack plays its
+  move sample.
 - Fixed 4P board clicks blocked by the 4P window's own overlay.
+- Fixed 4P move animations being erased by an immediate refresh; the
+  captured piece stays visible until the moving piece lands.
 - All 1.5.0 features are included: six Park/Duolingo skins and board
   palettes, 19 maps for 3/4/5 players, grouped map picker, 3-5 online
   seats and smaller piece icons.

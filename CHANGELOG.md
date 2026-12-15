@@ -15,10 +15,14 @@ CHESS: UPGRADER EDITION — CHANGELOG
 - Drag-and-drop: press and hold a piece, drag to a square, release;
   works in 2P and 3–5P, including online games on your turn.
   Click-click remains; invalid drops keep selection.
-- Animation packs are visibly different: Chess.com smooth cubic,
-  Duolingo 230 ms with overshoot/hop, Park fast 100 ms. Switching the
-  sound pack plays its move sample.
+- Animation packs follow the originals more closely: Chess.com
+  smooth 150 ms cubic, Duolingo 230 ms overshoot, Park 200 ms quad.
+  The invented vertical hop was removed; a captured piece now stays
+  visible until the moving piece lands. Switching the sound pack
+  plays its move sample.
 - Fixed 4P board clicks blocked by the 4P window's own overlay.
+- Fixed 4P move animations being erased by an immediate board refresh;
+  the captured piece stays visible until the moving piece lands.
 - Includes 1.5.0 skin work: six Chess in the Park piece sets and
   Duolingo art, per-skin board palettes, 19 maps for 3/4/5 players,
   3–5 online seats and smaller piece icons.
@@ -29,9 +33,8 @@ CHESS: UPGRADER EDITION — CHANGELOG
 - Drag-and-drop: press and hold a piece, drag it to a square, release
   to move. Works in 2P and 3–5P, including online games on your turn.
   Click-click remains available. Invalid drops keep the selection.
-- Animation packs are now clearly different: Chess.com smooth cubic,
-  Duolingo 230 ms with a bounce/overshoot and a small hop, Chess in
-  the Park fast 100 ms. Capture sparkle follows the pack.
+- Animation packs: Chess.com 150 ms cubic, Duolingo 230 ms overshoot,
+  Chess in the Park 200 ms quad; no invented hop.
 - Changing the sound pack plays its move sample so the difference is
   audible immediately.
 - Fixed 4P input being blocked by its own overlay (window clicks now

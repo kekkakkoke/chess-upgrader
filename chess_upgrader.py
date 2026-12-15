@@ -6451,8 +6451,8 @@ class ChessApp:
         if pack == "duolingo":
             return 230, "back"
         if pack == "park":
-            return 100, "quad"
-        return max(1, int(getattr(self.settings, "animation_ms", 140))), "cubic"
+            return 200, "quad"
+        return max(1, int(getattr(self.settings, "animation_ms", 150))), "cubic"
 
     @staticmethod
     def _ease(t, style):
@@ -6468,10 +6468,23 @@ class ChessApp:
         piece = self.game.board[r][c]
         target = self.game.board[nr][nc]
         captured = target != "." or special == "ep"
+        captured_square = None
+        if captured:
+            if special == "ep":
+                captured_square = self.game.en_passant_capture
+                if captured_square is None:
+                    dr, dc = self.game._pawn_dir(piece[0])
+                    captured_square = (nr - dr, nc - dc)
+            else:
+                captured_square = (nr, nc)
         mover = self.game.turn
         cooldown_before = self.game.cooldown[mover]
         self._last_move_meta = move
         self._anim_hide = {(nr, nc)}
+        if captured_square is not None:
+            self._anim_hide.add(captured_square)
+        captured_piece = (self.game.board[captured_square[0]][captured_square[1]]
+                          if captured_square is not None else None)
         rook_move = None
         if special == "castle":
             if nc == 6:
@@ -6498,6 +6511,24 @@ class ChessApp:
         y0 = r * cell + cell / 2
         x1 = nc * cell + cell / 2
         y1 = nr * cell + cell / 2
+        if captured_square is not None and captured_piece not in (None, "."):
+            victim = captured_piece
+            if victim != ".":
+                victim_skin = self.skin
+                side = "w" if victim.isupper() else "b"
+                if (self.network is not None and self.my_color
+                        and side != self.my_color
+                        and self.opponent_skin is not None):
+                    victim_skin = self.opponent_skin
+                victim_size = max(
+                    8, int(round(victim_skin.board_piece_size * self.S))
+                )
+                victim_skin.draw(
+                    self.canvas,
+                    captured_square[1] * cell + cell / 2,
+                    captured_square[0] * cell + cell / 2,
+                    victim, victim_size, tags=("anim_victim",),
+                )
         anim_skin.draw(self.canvas, x0, y0, piece, size,
                        tags=("anim_piece",))
         if rook_move is not None:
@@ -6519,12 +6550,9 @@ class ChessApp:
             step[0] += 1
             t = min(1.0, step[0] / frames)
             eased = self._ease(t, easing)
-            hop = 0.0
-            if self.settings.animation_pack == "duolingo":
-                hop = -math.sin(math.pi * t) * cell * 0.20
             self.canvas.coords(
                 "anim_piece", x0 + (x1 - x0) * eased,
-                y0 + (y1 - y0) * eased + hop,
+                y0 + (y1 - y0) * eased,
             )
             if rook_move is not None:
                 (rr, rc), (rnr, rnc) = rook_move
@@ -6541,6 +6569,7 @@ class ChessApp:
                 return
             self.canvas.delete("anim_piece")
             self.canvas.delete("anim_rook")
+            self.canvas.delete("anim_victim")
             self._animating = False
             self._anim_hide = set()
             self.refresh()
@@ -8932,16 +8961,24 @@ class FourPlayerWindow(tk.Frame):
                 dr, dc = self.game._pawn_dir(self.game.owner(piece))
                 cap = (nr - dr, nc - dc)
             captured_cell = self.game.board[cap[0]][cap[1]]
-        if self.settings.animations_enabled and self.settings.animation_ms > 0:
+        animating = (self.settings.animations_enabled
+                     and self.settings.animation_ms > 0)
+        if animating:
             self._animate_move(move, piece, captured_cell)
         info = self.game.make_move(move)
         if info is None:
+            self._animating = False
+            self._anim_hide = set()
+            self.canvas.delete("anim_piece")
+            self.canvas.delete("anim_victim")
             self.app.sound.play("illegal")
+            self.refresh()
             return
         self.selected = None
         self._destinations = set()
         self._play_move_sound(info)
-        self.refresh()
+        if not animating:
+            self.refresh()
         if self.network is not None:
             try:
                 self.network.broadcast_state(self.game.to_state(), info)
@@ -8981,6 +9018,16 @@ class FourPlayerWindow(tk.Frame):
         kind = self.game.kind(piece)
         color = FOUR_HEX.get(owner, "#ffffff")
         self._anim_hide = {(nr, nc)}
+        victim_square = None
+        if captured_cell not in (None, "."):
+            if special == "ep":
+                victim_square = self.game.en_passant_capture
+                if victim_square is None:
+                    dr, dc = self.game._pawn_dir(owner)
+                    victim_square = (nr - dr, nc - dc)
+            else:
+                victim_square = (nr, nc)
+            self._anim_hide.add(victim_square)
         if special == "castle":
             rook_from, rook_to = self.game._castle_rook_coords(
                 owner, r, c, nr, nc,
@@ -8993,6 +9040,18 @@ class FourPlayerWindow(tk.Frame):
         y0 = r * self.cell + self.cell / 2
         x1 = nc * self.cell + self.cell / 2
         y1 = nr * self.cell + self.cell / 2
+        if victim_square is not None:
+            v_owner = self.game.owner(captured_cell)
+            v_kind = self.game.kind(captured_cell)
+            v_color = (FOUR_HEX.get(v_owner, "#ffffff")
+                       if v_owner in self.game.active else "#8a857d")
+            v_skin = self.player_skins.get(v_owner, self.app.skin)
+            v_skin.draw_colored(
+                self.canvas,
+                victim_square[1] * self.cell + self.cell / 2,
+                victim_square[0] * self.cell + self.cell / 2,
+                v_kind, size, v_color, tags=("anim_victim",),
+            )
         skin = self.player_skins.get(owner, self.app.skin)
         skin.draw_colored(self.canvas, x0, y0, kind, size,
                           color, tags=("anim_piece",))
@@ -9006,15 +9065,13 @@ class FourPlayerWindow(tk.Frame):
             step[0] += 1
             t = min(1.0, step[0] / frames)
             eased = self.app._ease(t, easing)
-            hop = 0.0
-            if self.settings.animation_pack == "duolingo":
-                hop = -math.sin(math.pi * t) * self.cell * 0.20
             self.canvas.coords("anim_piece", x0 + (x1 - x0) * eased,
-                               y0 + (y1 - y0) * eased + hop)
+                               y0 + (y1 - y0) * eased)
             if t < 1.0:
                 self.after(16, tick)
             else:
                 self.canvas.delete("anim_piece")
+                self.canvas.delete("anim_victim")
                 self._animating = False
                 self._anim_hide = set()
                 self.refresh()
