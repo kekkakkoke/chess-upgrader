@@ -1,6 +1,6 @@
 # Online rooms
 
-This document describes the 1.5.0 online implementation. It is an
+This document describes the 1.5.1 online implementation. It is an
 invite-only, peer-synchronized game over a public MQTT relay. There is
 no game server and no account system.
 
@@ -93,4 +93,4 @@ path; that is not implemented because NAT/TURN complexity is high.
 envelope encryption. A Firebase Realtime Database, Supabase Realtime or
 self-hosted MQTT adapter can replace the transport while keeping the
 same room code, crypto and message format. This is planned, not part of
-1.5.0.
+1.5.1.

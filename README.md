@@ -40,9 +40,9 @@ Windows and Linux clients can play together. No account is required.
   E2E-шифрование (AES-GCM) и подписи Ed25519. Публичный MQTT-релей,
   без своего сервера. 2 игрока и FFA на 3–5 игроков.
 - **Анимации:** плавный ход, рокировка, превращение, взятие. В
-  настройках три пака: Chess.com (cubic), Duolingo (overshoot 200 мс) и
-  Chess in the Park (быстрый 110 мс). Цвет искры при взятии зависит от
-  пака.
+  настройках три пака: Chess.com (плавный cubic), Duolingo (230 мс,
+  overshoot + подскок) и Chess in the Park (быстрый 100 мс). Цвет искры
+  при взятии зависит от пака. Смена пака слышна сразу по звуку-сэмплу.
 - **Звуки:** ход, взятие, рокировка, шах, превращение, победа,
   поражение, ничья, запрещённый ход, уведомление. В настройках четыре
   пака: Chess.com, Duolingo, Chess in the Park и оригинальный «Синтез».
@@ -67,10 +67,10 @@ Windows and Linux clients can play together. No account is required.
 
 | Платформа | Файл |
 |---|---|
-| Debian / Ubuntu amd64 | `chess-upgrader_1.5.0_amd64.deb` |
-| Linux AppImage | `Chess-Upgrader-1.5.0-x86_64.AppImage` |
-| Linux без FUSE | `chess-upgrader-1.5.0-linux-x86_64` |
-| Windows 10/11 x64 | `ChessUpgrader-1.5.0-win64.exe` |
+| Debian / Ubuntu amd64 | `chess-upgrader_1.5.1_amd64.deb` |
+| Linux AppImage | `Chess-Upgrader-1.5.1-x86_64.AppImage` |
+| Linux без FUSE | `chess-upgrader-1.5.1-linux-x86_64` |
+| Windows 10/11 x64 | `ChessUpgrader-1.5.1-win64.exe` |
 
 Внутри каждой сборки лежат Python, Tk, Pillow, paho-mqtt,
 cryptography и скин Chess.com Neo. Для локальной игры ничего
@@ -104,7 +104,7 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 ## Онлайн-игра
 
-1. Оба игрока запускают **одну и ту же версию** (1.5.0).
+1. Оба игрока запускают **одну и ту же версию** (1.5.1).
 2. Главное окно → **СЕТЬ** (2P) или **3–5 ИГРОКОВ → СЕТЕВАЯ ИГРА**.
 3. Один игрок вводит имя и нажимает **СОЗДАТЬ**. Появляется код вида
    `TURC-6JNA-H74E`; передайте его другу.
@@ -184,6 +184,9 @@ Classic и Chess.com Neo защищены).
 ## Управление
 
 - ЛКМ — выбрать фигуру/клетку.
+- **Зажать ЛКМ на фигуре и перетащить** на клетку — ход drag-and-drop
+  (работает в 2P и 3–5P, в сети — на своём ходу). Неверный сброс
+  оставляет фигуру выбранной.
 - `Esc` — закрыть оверлей, выйти из fullscreen, отменить превращение.
 - `F11` — fullscreen.
 - Настройки → **Масштаб интерфейса** 60–100%.
@@ -244,7 +247,7 @@ packaging/
 .github/workflows/tests.yml
 ```
 
-## Ограничения 1.5.0
+## Ограничения 1.5.1
 
 - Только free-for-all; команды и часы не реализованы.
 - 19 карт из 36; нет 6/8/10/12 игроков и особых карт Breach/Nexus.

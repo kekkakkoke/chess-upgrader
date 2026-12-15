@@ -1,6 +1,21 @@
 CHESS: UPGRADER EDITION — CHANGELOG
 ===================================
 
+1.5.1 — 2026-12-15
+------------------
+- Drag-and-drop: press and hold a piece, drag it to a square, release
+  to move. Works in 2P and 3–5P, including online games on your turn.
+  Click-click remains available. Invalid drops keep the selection.
+- Animation packs are now clearly different: Chess.com smooth cubic,
+  Duolingo 230 ms with a bounce/overshoot and a small hop, Chess in
+  the Park fast 100 ms. Capture sparkle follows the pack.
+- Changing the sound pack plays its move sample so the difference is
+  audible immediately.
+- Fixed 4P input being blocked by its own overlay (window clicks now
+  reach the board).
+- All 1.5.0 features (authentic Park/Duolingo skins, board palettes,
+  19 maps, 3–5 players) are included. Bugfix release.
+
 1.5.0 — 2026-12-15
 ------------------
 - Authentic skin art instead of recoloured Chess.com silhouettes.

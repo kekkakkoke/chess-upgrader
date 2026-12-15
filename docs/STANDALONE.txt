@@ -1,7 +1,7 @@
 CHESS: UPGRADER EDITION — STANDALONE BUILDS
 ==========================================
 
-Version: 1.5.0
+Version: 1.5.1
 Date:    2026-12-15
 
 These files are self-contained: Python, Tkinter/Tcl-Tk, Pillow,
@@ -11,10 +11,10 @@ You do NOT need Python, pip, Pillow, internet or any separate assets
 for local play. Online play needs internet, but no accounts.
 
 Files in this folder:
-  chess-upgrader_1.5.0_amd64.deb        Debian/Ubuntu amd64 package
-  Chess-Upgrader-1.5.0-x86_64.AppImage  Linux x86_64 portable AppImage
-  chess-upgrader-1.5.0-linux-x86_64     raw Linux x86_64 executable
-  ChessUpgrader-1.5.0-win64.exe         Windows 10/11 x64 executable
+  chess-upgrader_1.5.1_amd64.deb        Debian/Ubuntu amd64 package
+  Chess-Upgrader-1.5.1-x86_64.AppImage  Linux x86_64 portable AppImage
+  chess-upgrader-1.5.1-linux-x86_64     raw Linux x86_64 executable
+  ChessUpgrader-1.5.1-win64.exe         Windows 10/11 x64 executable
   SHA256SUMS.txt                        checksums
   CHANGELOG.txt                         changes in this version
   chess-upgrader.png / .ico             application icon
@@ -24,26 +24,25 @@ Files in this folder:
   park_skins.zip                        six Park sets + Duolingo (source runs)
 
 
-WHAT CHANGED IN 1.5.0
+WHAT CHANGED IN 1.5.1
 ---------------------
-- Authentic skin art instead of recoloured Chess.com silhouettes:
-  six sets from the public Discord "Chess in the Park" activity —
-  Default, Fantasy, Phoenix Star, Pirate, Sci-Fi and Wafer — plus a
-  Duolingo-style light/dark set.
-- Every skin has its own board palette: Park green, Duolingo grey/
-  white, Fantasy lavender, Phoenix dark violet, Pirate sand/teal,
-  Sci-Fi dark blue, Wafer pink, Classic beige. The rail previews,
-  editor and 3-5P table use it.
-- Bundled skins are in `park_skins/` (and `park_skins.zip` for source
-  runs). They are third-party art, not MIT; see NOTICE.
-- All 1.4.0 features are included: 19 maps for 3/4/5 players,
-  grouped map picker, 3-5 online seats, smaller piece icons and
-  window relayout.
+- Drag-and-drop: press and hold any piece, drag it to a target square
+  and release. Works in 2P and 3-5P, including online games on your
+  turn. The old click-click selection still works; an invalid drop
+  keeps the piece selected.
+- Animation packs are visibly different now: Chess.com smooth cubic,
+  Duolingo 230 ms with a bounce/overshoot and a hop, Chess in the
+  Park fast 100 ms. Capture sparkle follows the pack.
+- Changing the sound pack plays that pack's move sample immediately.
+- Fixed 4P clicks being blocked by the 4P window's own overlay.
+- All 1.5.0 features are included: authentic Park/Duolingo skins and
+  board palettes, 19 maps for 3/4/5 players, grouped map picker,
+  3-5 online seats and smaller piece icons.
 
 
 ONLINE PLAY — QUICK START
 -------------------------
-1. Both players need the same version 1.5.0 and internet.
+1. Both players need the same version 1.5.1 and internet.
 2. One player opens СЕТЬ (or СЕТЕВАЯ ИГРА in the 4P window).
 3. Enter a name and press СОЗДАТЬ. A room code such as
    `K7F2-Q9X4-M3AB` appears. Send it to a friend.
@@ -95,7 +94,7 @@ THREE / FOUR / FIVE-PLAYER FREE-FOR-ALL
   double pawn move and en passant. Online, only the host can change
   them; guests receive the host's settings with the state.
 - Teams, clocks, bots, the 6/8/10/12-player formats and some special
-  boards (Breach wall, Nexus) are NOT in 1.5.0. The 3/4/5-player maps
+  boards (Breach wall, Nexus) are NOT in 1.5.1. The 3/4/5-player maps
   listed above are implemented.
 
 The map/rule set is an independent implementation inspired by public
@@ -128,7 +127,7 @@ Windows and afplay on macOS.
 LINUX — .deb (Debian / Ubuntu / derivatives, amd64)
 --------------------------------------------------
 Install:
-  sudo apt install ./chess-upgrader_1.5.0_amd64.deb
+  sudo apt install ./chess-upgrader_1.5.1_amd64.deb
 
 Run from the menu "Chess: Upgrader Edition" or:
   chess-upgrader
@@ -143,17 +142,17 @@ Uninstall:
 
 LINUX — AppImage (x86_64)
 -------------------------
-  chmod +x Chess-Upgrader-1.5.0-x86_64.AppImage
-  ./Chess-Upgrader-1.5.0-x86_64.AppImage
+  chmod +x Chess-Upgrader-1.5.1-x86_64.AppImage
+  ./Chess-Upgrader-1.5.1-x86_64.AppImage
 
 If FUSE 2 is missing:
-  ./Chess-Upgrader-1.5.0-x86_64.AppImage --appimage-extract-and-run
+  ./Chess-Upgrader-1.5.1-x86_64.AppImage --appimage-extract-and-run
 
 
 LINUX — raw executable (x86_64)
 -------------------------------
-  chmod +x chess-upgrader-1.5.0-linux-x86_64
-  ./chess-upgrader-1.5.0-linux-x86_64
+  chmod +x chess-upgrader-1.5.1-linux-x86_64
+  ./chess-upgrader-1.5.1-linux-x86_64
 
 No FUSE. Needs the usual X11/font libraries of a Tk application.
 
@@ -161,7 +160,7 @@ No FUSE. Needs the usual X11/font libraries of a Tk application.
 WINDOWS 10/11 (x64)
 -------------------
 Double-click:
-  ChessUpgrader-1.5.0-win64.exe
+  ChessUpgrader-1.5.1-win64.exe
 
 No installer. SmartScreen may warn because the file is unsigned:
   More info → Run anyway.

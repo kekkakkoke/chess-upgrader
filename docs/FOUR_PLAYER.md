@@ -6,7 +6,7 @@ multi-player chess conventions. No 4playerchess.plus code or assets are
 used; map geometry was implemented from public descriptions and the
 client's publicly served definitions.
 
-## Boards (1.5.0)
+## Boards (1.5.1)
 
 | Group | Map | Size | Notes |
 |---|---|---|---|
@@ -109,7 +109,7 @@ cannot show the chosen skin. Instead:
 - custom skins are not transferred; the receiver only renders a skin it
   already has and falls back to its own for unknown ids.
 
-## Not implemented in 1.5.0
+## Not implemented in 1.5.1
 
 - teams (2v2 etc.) and team-specific rules;
 - clocks and timeouts;

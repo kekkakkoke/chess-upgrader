@@ -70,7 +70,7 @@ except Exception:
 # ============================================================
 
 APP_TITLE = "Chess: Upgrader Edition"
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 BOARD_SIZE = 640
 CELL = BOARD_SIZE // 8
 WINDOW_W = 1174
@@ -4075,7 +4075,7 @@ class SettingsOverlay:
         self.settings.sound_pack = keys[(idx + 1) % len(keys)]
         self._update_pack_buttons()
         self.app.on_settings_changed()
-        self.app.sound.play("notify")
+        self.app.sound.play("move")
         if self.settings.sound_pack == "chesscom":
             self.app._download_sound_pack()
 
@@ -5273,6 +5273,10 @@ class ChessApp:
         self._fx_generation = 0
         self._animating = False
         self._anim_hide = set()
+        self._drag_origin = None
+        self._drag_cell = None
+        self._drag_active = False
+        self._drag_hide = set()
         self._last_move_meta = None
         self.last_upgrade_deposit = None
         self.last_upgrade_target = "Q"
@@ -6134,7 +6138,9 @@ class ChessApp:
     # ---------- bindings ----------
 
     def _bind_board_events(self):
-        self.canvas.bind("<Button-1>", self._on_board_click)
+        self.canvas.bind("<ButtonPress-1>", self._on_board_click)
+        self.canvas.bind("<B1-Motion>", self._on_board_drag)
+        self.canvas.bind("<ButtonRelease-1>", self._on_board_release)
         self.canvas.bind("<Motion>", self._on_board_motion)
         self.canvas.bind("<Leave>", self._on_board_leave)
 
@@ -6170,11 +6176,13 @@ class ChessApp:
         if self.selected is None:
             if side_of(piece) == self.game.turn:
                 self.selected = (r, c)
+                self._begin_drag(event, r, c)
                 self.refresh()
             return
 
         if side_of(piece) == self.game.turn:
             self.selected = (r, c)
+            self._begin_drag(event, r, c)
             self.refresh()
             return
 
@@ -6191,7 +6199,86 @@ class ChessApp:
 
         self._execute_move(available[0])
 
+    def _blocked(self):
+        a = self.app
+        return bool(a._upgrader or a._settings_overlay or a._import_overlay
+                    or a._editor or a._network_overlay
+                    or a._promotion is not None)
+
+    def _begin_drag(self, event, r, c):
+        self._drag_origin = (event.x, event.y)
+        self._drag_cell = (r, c)
+        self._drag_active = False
+        self._drag_hide = set()
+
+    def _cancel_drag(self, redraw=True):
+        try:
+            self.canvas.delete("drag_piece")
+        except (AttributeError, tk.TclError):
+            pass
+        had = self._drag_active
+        self._drag_origin = None
+        self._drag_cell = None
+        self._drag_active = False
+        self._drag_hide = set()
+        self._set_cursor("")
+        if redraw and had:
+            self.refresh()
+
+    def _on_board_drag(self, event):
+        if self._drag_origin is None or self._animating:
+            return
+        if self.game.game_over or self._overlay_open():
+            self._cancel_drag()
+            return
+        dx = event.x - self._drag_origin[0]
+        dy = event.y - self._drag_origin[1]
+        if not self._drag_active:
+            if dx * dx + dy * dy < 36:
+                return
+            self._drag_active = True
+            self._drag_hide = {self._drag_cell}
+            self.refresh()
+        r, c = self._drag_cell
+        piece = self.game.board[r][c]
+        if piece == ".":
+            return
+        self.canvas.delete("drag_piece")
+        size = max(8, int(round(self.skin.board_piece_size * self.S)))
+        self.skin.draw(self.canvas, event.x, event.y, piece, size,
+                       tags=("drag_piece",))
+        self.canvas.tag_raise("drag_piece")
+        self._set_cursor("fleur")
+
+    def _on_board_release(self, event):
+        if self._drag_origin is None:
+            return
+        active = self._drag_active
+        origin = self._drag_cell
+        self.canvas.delete("drag_piece")
+        self._drag_origin = None
+        self._drag_cell = None
+        self._drag_active = False
+        self._drag_hide = set()
+        self._set_cursor("")
+        if not active or origin is None or self.selected is None:
+            return
+        c = max(0, min(7, int(event.x // self.cell)))
+        r = max(0, min(7, int(event.y // self.cell)))
+        available = [
+            move for move in self.game.legal_moves()
+            if move[0] == origin[0] and move[1] == origin[1]
+            and move[2] == r and move[3] == c
+        ]
+        if available:
+            self._execute_move(available[0])
+            return
+        self.refresh()
+
     def _on_board_motion(self, event):
+        if self._drag_active:
+            self._set_cursor("fleur")
+            return
         if self._animating or self.game.game_over or self._overlay_open():
             self._set_cursor("")
             return
@@ -6203,7 +6290,10 @@ class ChessApp:
         self._set_cursor("hand2" if clickable else "")
 
     def _on_board_leave(self, _event):
-        self._set_cursor("")
+        if self._drag_origin is not None:
+            self._cancel_drag()
+        else:
+            self._set_cursor("")
 
     def _set_cursor(self, cursor):
         if cursor != self._cursor:
@@ -6224,6 +6314,9 @@ class ChessApp:
                 setattr(self, attr, None)
 
     def _on_escape(self, _event):
+        if self._drag_origin is not None:
+            self._cancel_drag()
+            return
         if self._promotion is not None:
             self._cancel_promotion()
         elif self._editor:
@@ -6356,10 +6449,10 @@ class ChessApp:
     def _animation_params(self):
         pack = getattr(self.settings, "animation_pack", "chesscom")
         if pack == "duolingo":
-            return 200, "back"
+            return 230, "back"
         if pack == "park":
-            return 110, "quad"
-        return max(1, int(getattr(self.settings, "animation_ms", 130))), "cubic"
+            return 100, "quad"
+        return max(1, int(getattr(self.settings, "animation_ms", 140))), "cubic"
 
     @staticmethod
     def _ease(t, style):
@@ -6426,9 +6519,12 @@ class ChessApp:
             step[0] += 1
             t = min(1.0, step[0] / frames)
             eased = self._ease(t, easing)
+            hop = 0.0
+            if self.settings.animation_pack == "duolingo":
+                hop = -math.sin(math.pi * t) * cell * 0.20
             self.canvas.coords(
                 "anim_piece", x0 + (x1 - x0) * eased,
-                y0 + (y1 - y0) * eased,
+                y0 + (y1 - y0) * eased + hop,
             )
             if rook_move is not None:
                 (rr, rc), (rnr, rnc) = rook_move
@@ -6630,7 +6726,8 @@ class ChessApp:
                                       tags=("board",))
 
                 piece = self.game.board[r][cc]
-                if piece != "." and (r, cc) not in self._anim_hide:
+                if (piece != "." and (r, cc) not in self._anim_hide
+                        and (r, cc) not in self._drag_hide):
                     piece_skin = self.skin
                     if (self.network is not None and self.my_color
                             and self.opponent_skin is not None):
@@ -8218,6 +8315,10 @@ class FourPlayerWindow(tk.Frame):
         self._destinations = set()
         self._animating = False
         self._anim_hide = set()
+        self._drag_origin = None
+        self._drag_cell = None
+        self._drag_active = False
+        self._drag_hide = set()
         self._result_frame = None
         self.network = None
         self.my_color = None
@@ -8285,9 +8386,11 @@ class FourPlayerWindow(tk.Frame):
                                 height=board_h, bg=ROOT_BG,
                                 highlightthickness=0, bd=0)
         self.canvas.pack(expand=True)
-        self.canvas.bind("<Button-1>", self._on_click)
+        self.canvas.bind("<ButtonPress-1>", self._on_click)
+        self.canvas.bind("<B1-Motion>", self._on_drag)
+        self.canvas.bind("<ButtonRelease-1>", self._on_release)
         self.canvas.bind("<Motion>", self._on_motion)
-        self.canvas.bind("<Leave>", lambda _e: self.canvas.configure(cursor=""))
+        self.canvas.bind("<Leave>", self._on_leave)
 
         self.side = tk.Frame(self._content, bg=PANEL, width=side_w,
                              height=content_h)
@@ -8572,7 +8675,7 @@ class FourPlayerWindow(tk.Frame):
             )
 
     def _on_click(self, event):
-        if self._animating or self.game.game_over or self.app._overlay_open():
+        if self._animating or self.game.game_over or self._blocked():
             return
         c = int(event.x // self.cell)
         r = int(event.y // self.cell)
@@ -8590,6 +8693,7 @@ class FourPlayerWindow(tk.Frame):
                     (m[2], m[3]) for m in self.game.legal_moves()
                     if m[0] == r and m[1] == c
                 }
+                self._begin_drag(event, r, c)
                 self.refresh()
             return
         if owner == self.game.current() and owner in self.game.active:
@@ -8598,6 +8702,7 @@ class FourPlayerWindow(tk.Frame):
                 (m[2], m[3]) for m in self.game.legal_moves()
                 if m[0] == r and m[1] == c
             }
+            self._begin_drag(event, r, c)
             self.refresh()
             return
         available = [
@@ -8612,7 +8717,101 @@ class FourPlayerWindow(tk.Frame):
             return
         self._execute_move(available[0])
 
+    def _blocked(self):
+        a = self.app
+        return bool(a._upgrader or a._settings_overlay or a._import_overlay
+                    or a._editor or a._network_overlay
+                    or a._promotion is not None)
+
+    def _begin_drag(self, event, r, c):
+        self._drag_origin = (event.x, event.y)
+        self._drag_cell = (r, c)
+        self._drag_active = False
+        self._drag_hide = set()
+
+    def _cancel_drag(self, redraw=True):
+        try:
+            self.canvas.delete("drag_piece")
+        except (AttributeError, tk.TclError):
+            pass
+        had = self._drag_active
+        self._drag_origin = None
+        self._drag_cell = None
+        self._drag_active = False
+        self._drag_hide = set()
+        self.canvas.configure(cursor="")
+        if redraw and had:
+            self.refresh()
+
+    def _on_drag(self, event):
+        if self._drag_origin is None or self._animating:
+            return
+        if self.game.game_over or self._blocked():
+            self._cancel_drag()
+            return
+        dx = event.x - self._drag_origin[0]
+        dy = event.y - self._drag_origin[1]
+        if not self._drag_active:
+            if dx * dx + dy * dy < 36:
+                return
+            self._drag_active = True
+            self._drag_hide = {self._drag_cell}
+            self.refresh()
+        r, c = self._drag_cell
+        piece = self.game.board[r][c]
+        if piece == ".":
+            return
+        owner = self.game.owner(piece)
+        kind = self.game.kind(piece)
+        color = FOUR_HEX.get(owner, "#ffffff")
+        if owner not in self.game.active:
+            color = "#8a857d"
+        self.canvas.delete("drag_piece")
+        size = max(14, int(self.cell * 0.72))
+        skin = self.player_skins.get(owner, self.app.skin)
+        skin.draw_colored(self.canvas, event.x, event.y, kind, size,
+                          color, tags=("drag_piece",))
+        self.canvas.tag_raise("drag_piece")
+        self.canvas.configure(cursor="fleur")
+
+    def _on_release(self, event):
+        if self._drag_origin is None:
+            return
+        active = self._drag_active
+        origin = self._drag_cell
+        self.canvas.delete("drag_piece")
+        self._drag_origin = None
+        self._drag_cell = None
+        self._drag_active = False
+        self._drag_hide = set()
+        self.canvas.configure(cursor="")
+        if not active or origin is None or self.selected is None:
+            return
+        c = int(event.x // self.cell)
+        r = int(event.y // self.cell)
+        if not self.game.inside(r, c):
+            self.refresh()
+            return
+        available = [
+            m for m in self.game.legal_moves()
+            if m[0] == origin[0] and m[1] == origin[1]
+            and m[2] == r and m[3] == c
+        ]
+        if available:
+            self._execute_move(available[0])
+            return
+        self.refresh()
+
+    def _on_leave(self, _event):
+        if self._drag_origin is not None:
+            self._cancel_drag()
+        else:
+            self.canvas.configure(cursor="")
+
     def _on_motion(self, event):
+        if self._drag_active:
+            self.canvas.configure(cursor="fleur")
+            return
         if self.game.game_over:
             self.canvas.configure(cursor="")
             return
@@ -8716,8 +8915,11 @@ class FourPlayerWindow(tk.Frame):
             step[0] += 1
             t = min(1.0, step[0] / frames)
             eased = self.app._ease(t, easing)
+            hop = 0.0
+            if self.settings.animation_pack == "duolingo":
+                hop = -math.sin(math.pi * t) * self.cell * 0.20
             self.canvas.coords("anim_piece", x0 + (x1 - x0) * eased,
-                               y0 + (y1 - y0) * eased)
+                               y0 + (y1 - y0) * eased + hop)
             if t < 1.0:
                 self.after(16, tick)
             else:
@@ -8781,7 +8983,7 @@ class FourPlayerWindow(tk.Frame):
                 cell_value = self.game.board[r][cc]
                 if cell_value == ".":
                     continue
-                if (r, cc) in self._anim_hide:
+                if (r, cc) in self._anim_hide or (r, cc) in self._drag_hide:
                     continue
                 owner = self.game.owner(cell_value)
                 kind = self.game.kind(cell_value)

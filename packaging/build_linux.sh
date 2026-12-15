@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
-VERSION="1.5.0"
+VERSION="1.5.1"
 GAME="$ROOT/chess_upgrader.py"
 ICON="$PWD/chess-upgrader.png"
 ICO="$PWD/chess-upgrader.ico"
@@ -25,6 +25,11 @@ fi
 . "$BUILD/venv/bin/activate"
 python -m pip install --upgrade pip pyinstaller pillow paho-mqtt cryptography
 
+EXTRA_DATA=()
+if [ -d "$ROOT/park_skins" ]; then
+    EXTRA_DATA+=(--add-data "$ROOT/park_skins:park_skins")
+fi
+
 python -m PyInstaller \
     --onefile --windowed --clean --noconfirm \
     --name chess-upgrader \
@@ -38,6 +43,7 @@ python -m PyInstaller \
     --hidden-import paho.mqtt.client \
     --hidden-import cryptography.hazmat.primitives.ciphers.aead \
     --hidden-import cryptography.hazmat.primitives.asymmetric.ed25519 \
+    "${EXTRA_DATA[@]}" \
     "$GAME"
 
 RAW="$DIST/chess-upgrader"
