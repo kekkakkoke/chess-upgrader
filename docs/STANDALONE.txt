@@ -1,7 +1,7 @@
 CHESS: UPGRADER EDITION — STANDALONE BUILDS
 ==========================================
 
-Version: 1.2.0
+Version: 1.4.0
 Date:    2026-12-15
 
 These files are self-contained: Python, Tkinter/Tcl-Tk, Pillow,
@@ -10,10 +10,10 @@ You do NOT need Python, pip, Pillow, internet or any separate assets
 for local play. Online play needs internet, but no accounts.
 
 Files in this folder:
-  chess-upgrader_1.2.0_amd64.deb        Debian/Ubuntu amd64 package
-  Chess-Upgrader-1.2.0-x86_64.AppImage  Linux x86_64 portable AppImage
-  chess-upgrader-1.2.0-linux-x86_64     raw Linux x86_64 executable
-  ChessUpgrader-1.2.0-win64.exe         Windows 10/11 x64 executable
+  chess-upgrader_1.4.0_amd64.deb        Debian/Ubuntu amd64 package
+  Chess-Upgrader-1.4.0-x86_64.AppImage  Linux x86_64 portable AppImage
+  chess-upgrader-1.4.0-linux-x86_64     raw Linux x86_64 executable
+  ChessUpgrader-1.4.0-win64.exe         Windows 10/11 x64 executable
   SHA256SUMS.txt                        checksums
   CHANGELOG.txt                         changes in this version
   chess-upgrader.png / .ico             application icon
@@ -22,45 +22,44 @@ Files in this folder:
   chesscom_neo_skin.zip                 offline Chess.com Neo skin
 
 
-WHAT CHANGED IN 1.2.0
+WHAT CHANGED IN 1.4.0
 ---------------------
-- Online rooms by invitation code for 2 players and 4-player
-  free-for-all. Cross-platform: Windows and Linux clients can play
-  together. No account and no server of your own.
-- End-to-end encryption: room data is AES-GCM encrypted and every
-  message is Ed25519 signed. The public MQTT relay sees a hashed room
-  id, ciphertext, message sizes and timing; it does not see names,
-  moves or chat.
-- Host approval: a new player must be accepted by the room host before
-  they receive the game. There is no public lobby and no random
-  matchmaking yet.
-- Four-player free-for-all on the Classic Cross 14x14 and Grand Cross
-  16x16 boards: four armies, clockwise turns, free-for-all points,
-  checkmate/stalemate elimination, gray inactive pieces, last army
-  standing. Settings: auto-queen, points, castling, double pawn,
-  en passant.
-- Chess.com-style piece slide animations for moves, castling,
-  promotions and captures. The animation style is selectable in
-  Settings; Duolingo and Discord "chess in the park" packs are planned
-  but not in this build.
-- Sound effects: move, capture, castle, check, promotion, win, lose,
-  draw, illegal and notification. They are synthesized locally in the
-  style of Chess.com (no copyrighted audio files are bundled), played
-  through the OS, and can be switched off in Settings.
+- 19 battle maps instead of 2:
+  4P: Classic Cross, Grand Cross, Compact Cross, Mini Cross, Open
+  Court, United Front (16x8), Deep Front (16x10), Broad Front (24x10),
+  Center Court, Four Corners, Corner Kings, Twin Queens, Octagon Cross
+  and Hexagon Cross.
+  3P: Classic Cross 3P and Compact Cross 3P (three arms; the fourth
+  wing is open flanking space).
+  5P: Fortress (16x16), Stronghold (18x18) and Citadel (18x18), with
+  the fifth army in the centre/fortress.
+- The map button opens a grouped map picker (3 / 4 / 5 players). The
+  topbar tab is now "3-5 ИГРОКОВ". Online rooms use 3, 4 or 5 seats
+  according to the selected map; the host's colour order is sent to
+  guests.
+- The four-player engine is seat-based, supporting arbitrary board
+  masks, per-army back ranks and pawn directions, per-map promotion
+  lines, castling lines, extra queens (Twin Queens) and pits.
+- The 5P side panel uses compact rows; all five armies fit, and the
+  table relayouts on window resize.
+- Piece icons are smaller: 68 px in an 80 px 2P cell (was 82) and 0.72
+  of a cell in 3-5P (was 0.78), so they no longer touch the edges.
+- 1.3.0/1.2.0 features (Duolingo/Park packs, per-player skins, E2E
+  rooms, 4P free-for-all, Chess.com design) are unchanged.
 
 
 ONLINE PLAY — QUICK START
 -------------------------
-1. Both players need the same version 1.2.0 and internet.
+1. Both players need the same version 1.4.0 and internet.
 2. One player opens СЕТЬ (or СЕТЕВАЯ ИГРА in the 4P window).
 3. Enter a name and press СОЗДАТЬ. A room code such as
    `K7F2-Q9X4-M3AB` appears. Send it to a friend.
 4. The friend enters the name and the code, presses ВОЙТИ, and waits.
 5. The host sees a join request and presses ПРИНЯТЬ.
-6. For 2 players the host presses НАЧАТЬ ИГРУ. For 4 players, wait
-   until all four seats are accepted, then press НАЧАТЬ ИГРУ.
-7. The host is White (2P) or Red (4P); other players get the next
-   colours in join order.
+6. For 2 players the host presses НАЧАТЬ ИГРУ. For 3/4/5 players,
+   wait until every seat is accepted, then press НАЧАТЬ ИГРУ.
+7. The host is White (2P) or Red (3-5P); other players get the next
+   colours in join order (5P adds Фиолетовые in the centre).
 
 The room code is the invitation. Do not post it publicly. The host can
 reject unknown requests. There is no account, email or password.
@@ -83,12 +82,15 @@ data is ever sent. A compromised client or a weak room code is outside
 the encryption model; use a private code and accept only known players.
 
 
-FOUR-PLAYER FREE-FOR-ALL
-------------------------
-- Boards: Classic Cross 14x14 (160 squares) and Grand Cross 16x16.
-- Each army starts on its own three-rank wing; pawns promote on their
-  owner's eighth rank (the far side of the centre).
-- Turn order is clockwise: Red → Blue → Yellow → Green.
+THREE / FOUR / FIVE-PLAYER FREE-FOR-ALL
+---------------------------------------
+- 19 boards: see the list above. The map picker groups them by player
+  count and sizes from 8x8 up to 24x24.
+- Armies have per-map back ranks and pawn directions. Pawns promote on
+  the map's promotion line; Twin Queens adds extra queens and pits;
+  Fortress puts the fifth army in the centre with promotion upward.
+- Turn order follows the seat order: Red → Blue → Yellow → Green
+  (→ Purple for 5P). 3P uses Red → Blue → Yellow.
 - Checkmate or stalemate eliminates that army. Its pieces stay on the
   board as gray, immobile objects that can still be captured.
 - Points: pawn 1, knight 3, bishop 5, rook 5, queen 9; checkmate or
@@ -99,9 +101,9 @@ FOUR-PLAYER FREE-FOR-ALL
 - Settings in the 4P window: map, auto-queen, points, castling,
   double pawn move and en passant. Online, only the host can change
   them; guests receive the host's settings with the state.
-- Teams, clocks, bots, the other 4playerchess.plus board shapes and
-  3/5/6+ player formats are NOT in 1.2.0 yet. The two cross boards and
-  free-for-all are implemented.
+- Teams, clocks, bots, the 6/8/10/12-player formats and some special
+  boards (Breach wall, Nexus) are NOT in 1.4.0. The 3/4/5-player maps
+  listed above are implemented.
 
 The map/rule set is an independent implementation inspired by public
 4-player chess rules. It does not copy 4playerchess.plus assets or
@@ -111,25 +113,29 @@ code. Check that site's terms before reusing its maps.
 ANIMATIONS AND SOUND
 --------------------
 Settings → Игра:
-  Звуки               on/off
-  Анимации Chess.com  on/off
-  Набор: Chess.com; Duolingo and Discord packs are planned.
+  Звуки               on/off, then Пак: Chess.com / Duolingo /
+                      Chess in the Park / Синтез
+  Анимации            on/off, then Пак: Chess.com / Duolingo /
+                      Chess in the Park
+  Масштаб интерфейса  60-100%
 
-The animations are local canvas effects, not Chess.com files. The game
-ships with synthesized WAV fallbacks. On first run, if the sound pack is
-missing, it downloads the Chess.com default WAV set from a public
-community mirror into `sounds/chesscom/` in the user data directory and
-uses those files. They are NOT included in the repository or release.
-If the download fails, the synthesized sounds remain. Rights in the
-Chess.com sounds belong to Chess.com; check their terms. Playback uses
-paplay/pw-play/aplay/ffplay on Linux, winsound on Windows and afplay on
-macOS.
+The animations are local canvas effects, not Chess.com files. The
+Duolingo and Park WAV sets are generated on first run into
+`sounds/duolingo/` and `sounds/park/`; the original synthesized set
+stays in `sounds/`. No third-party Duolingo/Discord audio is used.
+If the Chess.com pack is selected and missing, the app downloads its
+default WAV set from a public community mirror into `sounds/chesscom/`
+in the user data directory. Those files are NOT included in the
+repository or release. If the download fails, the synthesized sounds
+remain. Rights in the Chess.com sounds belong to Chess.com; check their
+terms. Playback uses paplay/pw-play/aplay/ffplay on Linux, winsound on
+Windows and afplay on macOS.
 
 
 LINUX — .deb (Debian / Ubuntu / derivatives, amd64)
 --------------------------------------------------
 Install:
-  sudo apt install ./chess-upgrader_1.2.0_amd64.deb
+  sudo apt install ./chess-upgrader_1.4.0_amd64.deb
 
 Run from the menu "Chess: Upgrader Edition" or:
   chess-upgrader
@@ -144,17 +150,17 @@ Uninstall:
 
 LINUX — AppImage (x86_64)
 -------------------------
-  chmod +x Chess-Upgrader-1.2.0-x86_64.AppImage
-  ./Chess-Upgrader-1.2.0-x86_64.AppImage
+  chmod +x Chess-Upgrader-1.4.0-x86_64.AppImage
+  ./Chess-Upgrader-1.4.0-x86_64.AppImage
 
 If FUSE 2 is missing:
-  ./Chess-Upgrader-1.2.0-x86_64.AppImage --appimage-extract-and-run
+  ./Chess-Upgrader-1.4.0-x86_64.AppImage --appimage-extract-and-run
 
 
 LINUX — raw executable (x86_64)
 -------------------------------
-  chmod +x chess-upgrader-1.2.0-linux-x86_64
-  ./chess-upgrader-1.2.0-linux-x86_64
+  chmod +x chess-upgrader-1.4.0-linux-x86_64
+  ./chess-upgrader-1.4.0-linux-x86_64
 
 No FUSE. Needs the usual X11/font libraries of a Tk application.
 
@@ -162,7 +168,7 @@ No FUSE. Needs the usual X11/font libraries of a Tk application.
 WINDOWS 10/11 (x64)
 -------------------
 Double-click:
-  ChessUpgrader-1.2.0-win64.exe
+  ChessUpgrader-1.4.0-win64.exe
 
 No installer. SmartScreen may warn because the file is unsigned:
   More info → Run anyway.

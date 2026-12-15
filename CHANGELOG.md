@@ -1,6 +1,53 @@
 CHESS: UPGRADER EDITION — CHANGELOG
 ===================================
 
+1.4.0 — 2026-12-15
+------------------
+- 19 battle maps instead of 2. 4P: Classic Cross, Grand Cross,
+  Compact Cross, Mini Cross, Open Court, United Front, Deep Front,
+  Broad Front, Center Court, Four Corners, Corner Kings, Twin Queens,
+  Octagon Cross and Hexagon Cross. 3P: Classic Cross 3P and Compact
+  Cross 3P. 5P: Fortress, Stronghold and Citadel.
+- New map picker grouped by 3 / 4 / 5 players, replacing the old
+  two-map cycle button. The top-bar tab is now "3–5 ИГРОКОВ".
+- The 4-player engine is seat-based: arbitrary board masks, per-army
+  back ranks and pawn directions, per-map promotion lines (including
+  Fortress centre promotion), castling lines, extra queens, pits and
+  five armies. 3P rooms use three arms with an open fourth wing.
+- Online rooms support 3, 4 or 5 seats based on the selected map;
+  guests receive the seat count and colour order from the host.
+- 5-player side panel uses compact rows so all five armies fit at
+  768 px; the board scales to rectangular maps and the window resizes
+  relayout the table.
+- Piece art is smaller: 68 px on the 80 px 2P cell (was 82 px) and
+  0.72 of a cell in 3–5P (was 0.78), so icons no longer touch the
+  square edges.
+
+1.3.0 — 2026-12-15
+------------------
+- Skin packs: built-in Duolingo (white + green) and Chess in the Park
+  (cream + warm brown) colour treatments. They appear in the skins rail
+  and the skin editor as read-only built-ins; pick one like any skin.
+  These are original in-game recolours, not official Duolingo/Discord
+  assets.
+- Online games now show each player's own skin. In 2P the board and
+  avatars use your skin for your side and the opponent's skin for their
+  side. In 4P the roster shows a king preview and the skin name for
+  every online player. Changing your skin during a room publishes it to
+  the others; 4P slides use the moving player's skin.
+- Settings now choose the sound pack (Chess.com / Duolingo / Chess in
+  the Park / synthesized) and the animation pack (Chess.com cubic,
+  Duolingo overshoot, Park quick). Packs are persisted in state.json.
+- Duolingo and Park sound packs are generated locally as WAV files on
+  first run; no extra download and no third-party audio. The Chess.com
+  WAV pack is still downloaded at runtime only when selected and
+  missing, and is never bundled.
+- Capture sparkle colour follows the animation pack.
+- Settings card is 20px taller so the footer buttons (СБРОСИТЬ /
+  ГОТОВО) are no longer clipped.
+- 4P and 2P move animations use the correct per-side skin (previously
+  the moving piece could flash in the local player's skin).
+
 1.2.0 — 2026-12-15
 ------------------
 - Visual refresh toward Chess.com: full-width top bar with the brand,

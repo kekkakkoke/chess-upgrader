@@ -331,14 +331,14 @@ def main():
     promo.board[13][7] = "YK"
     promo.board[7][0] = "GK"
     promo.board[7][13] = "BK"
-    promo.board[7][3] = "RP"
+    promo.board[6][3] = "RP"
     promo.turn_index = 0
     move = next(m for m in promo.legal_moves()
-                if (m[0], m[1]) == (7, 3) and m[2] == 8)
+                if (m[0], m[1]) == (6, 3) and m[2] == 7)
     info = promo.make_move(move)
     check("4p pawn promotes", info["promoted"] is True, info)
-    check("4p promoted queen", promo.board[8][3] == "RQ", promo.board[8][3])
-    check("4p promotion tracked", (8, 3) in promo.promoted, promo.promoted)
+    check("4p promoted queen", promo.board[7][3] == "RQ", promo.board[7][3])
+    check("4p promotion tracked", (7, 3) in promo.promoted, promo.promoted)
 
     castle = FourPlayerGame()
     castle.board = [["." for _ in range(castle.size)]
@@ -408,11 +408,95 @@ def main():
 
     grand = FourPlayerGame("grand_cross_16")
     check("grand cross size", grand.size == 16, grand.size)
-    check("grand cross squares", len(grand.playable) == 220,
+    check("grand cross squares", len(grand.playable) == 192,
           len(grand.playable))
     for color in FOUR_COLORS:
-        check(f"grand {color} opening", len(grand.legal_moves(color)) == 26,
+        check(f"grand {color} opening", len(grand.legal_moves(color)) == 20,
               len(grand.legal_moves(color)))
+
+    # New maps: rectangular, compact, corner and five-player.
+    for vid, count in (("united_front_16", 128), ("deep_front_16", 160),
+                       ("broad_front_24", 240), ("compact_cross_12", 128),
+                       ("mini_cross_11", 85), ("open_court_14", 196),
+                       ("octagon_cross_24", 420), ("hexagon_cross_24", 276),
+                       ("twin_queens_14", 152), ("center_court_8", 64),
+                       ("four_corners_8", 64), ("corner_kings_8", 64),
+                       ("classic_cross_3p", 160),
+                       ("compact_cross_3p", 128)):
+        game = FourPlayerGame(vid)
+        check(f"{vid} squares", len(game.playable) == count,
+              len(game.playable))
+        expected = 3 if vid.endswith("_3p") else 4
+        check(f"{vid} seats", len(game.colors) == expected, game.colors)
+        check(f"{vid} legal opening", all(game.legal_moves(c) for c in
+                                          game.colors), vid)
+    five = FourPlayerGame("fortress_16")
+    check("fortress seats", five.colors == ["R", "B", "Y", "G", "P"],
+          five.colors)
+    check("fortress purple opening", len(five.legal_moves("P")) > 0, five)
+    five_state = five.to_state()
+    five_loaded = FourPlayerGame()
+    five_loaded.load_state(five_state)
+    check("fortress state roundtrip", five_loaded.to_state() == five_state,
+          "fortress")
+    check("fortress state colors", five_loaded.colors ==
+          ["R", "B", "Y", "G", "P"], five_loaded.colors)
+
+    # Promotion on a different map and a fifth player.
+    mini = FourPlayerGame("mini_cross_11")
+    mini.board = [["." for _ in range(mini.cols)] for _ in range(mini.rows)]
+    for color, pos in (("B", (6, 10)), ("Y", (10, 5)), ("G", (5, 0))):
+        mini.board[pos[0]][pos[1]] = color + "K"
+    mini.board[0][7] = "RK"
+    mini.board[6][3] = "RP"
+    mini.turn_index = mini.colors.index("R")
+    mini_move = next(m for m in mini.legal_moves("R")
+                     if (m[0], m[1]) == (6, 3) and m[2] == 7)
+    mini_info = mini.make_move(mini_move)
+    check("mini cross promotion", mini_info["promoted"] is True, mini_info)
+    check("mini cross queen", mini.board[7][3] == "RQ", mini.board[7][3])
+
+    fortress = FourPlayerGame("fortress_16")
+    fortress.board = [["." for _ in range(fortress.cols)]
+                      for _ in range(fortress.rows)]
+    fortress.board[0][7] = "RK"
+    fortress.board[7][14] = "BK"
+    fortress.board[15][7] = "YK"
+    fortress.board[7][0] = "GK"
+    fortress.board[8][8] = "PK"
+    fortress.board[2][7] = "PP"
+    fortress.turn_index = fortress.colors.index("P")
+    p_move = next(m for m in fortress.legal_moves("P")
+                  if (m[0], m[1]) == (2, 7) and m[2] == 1)
+    p_info = fortress.make_move(p_move)
+    check("fortress centre promotion", p_info["promoted"] is True, p_info)
+    check("fortress centre queen", fortress.board[1][7] == "PQ",
+          fortress.board[1][7])
+
+    three = FourPlayerGame("classic_cross_3p")
+    check("3p colors", three.colors == ["R", "B", "Y"], three.colors)
+    three.board = [["." for _ in range(three.cols)]
+                   for _ in range(three.rows)]
+    three.board[0][7] = "RK"
+    three.board[7][13] = "BK"
+    three.board[13][7] = "YK"
+    three.turn_index = 1
+    three.eliminate("B", "checkmate", "R")
+    check("3p skips eliminated", three.current() == "Y", three.current())
+
+    rect = FourPlayerGame("united_front_16")
+    rect.board = [["." for _ in range(rect.cols)] for _ in range(rect.rows)]
+    rect.board[0][4] = "RK"
+    rect.board[0][12] = "YK"
+    rect.board[7][3] = "BK"
+    rect.board[7][11] = "GK"
+    rect.board[1][5] = "BP"
+    rect.turn_index = rect.colors.index("B")
+    rect_move = next(m for m in rect.legal_moves("B")
+                     if (m[0], m[1]) == (1, 5) and m[2] == 0)
+    rect_info = rect.make_move(rect_move)
+    check("rect promotion", rect_info["promoted"] is True, rect_info)
+    check("rect queen", rect.board[0][5] == "BQ", rect.board[0][5])
 
     print("\nALL TESTS PASSED")
 

@@ -1,6 +1,6 @@
 # Online rooms
 
-This document describes the 1.2.0 online implementation. It is an
+This document describes the 1.4.0 online implementation. It is an
 invite-only, peer-synchronized game over a public MQTT relay. There is
 no game server and no account system.
 
@@ -49,8 +49,14 @@ kinds are:
 | `lobby` | accepted player list and colors |
 | `start` | initial full state + player list |
 | `state` | full game state + event info (move/capture/upgrade/etc.) |
+| `profile` | a player changed skins; carries the new skin id |
 | `reject` | host refused a request |
 | `leave` | player left |
+
+Every signed message also carries a `skin` field with the sender's
+current skin id. The receiver only uses it to render that player's
+pieces/avatar; unknown ids are ignored. Skins are selected locally and
+are not downloaded from other players.
 
 State messages carry a per-sender `seq`; older duplicates are dropped.
 The full state is sent after every action, so a reconnect can resume
@@ -87,4 +93,4 @@ path; that is not implemented because NAT/TURN complexity is high.
 envelope encryption. A Firebase Realtime Database, Supabase Realtime or
 self-hosted MQTT adapter can replace the transport while keeping the
 same room code, crypto and message format. This is planned, not part of
-1.2.0.
+1.4.0.

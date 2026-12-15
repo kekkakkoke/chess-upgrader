@@ -1,43 +1,67 @@
-# Four-player free-for-all
+# Three / four / five-player free-for-all
 
-The 4P mode is an independent implementation of free-for-all chess on a
-cross-shaped board, inspired by public 4-player chess conventions. No
-4playerchess.plus code or assets are used.
+The 3–5P mode is an independent implementation of free-for-all chess on
+square grids and cross/rectangle/octagon boards, inspired by public
+multi-player chess conventions. No 4playerchess.plus code or assets are
+used; map geometry was implemented from public descriptions and the
+client's publicly served definitions.
 
-## Boards
+## Boards (1.4.0)
 
-- **Classic Cross 14×14**: 160 playable squares. Rows 0–2 and 11–13
-  contain columns 3–10; rows 3–10 contain all 14 columns (the four 3×3
-  corners are cut out). Central 8×8 plus four three-rank wings.
-- **Grand Cross 16×16**: the same idea with a 10×10 centre and 10-wide
-  wings, 220 playable squares.
+| Group | Map | Size | Notes |
+|---|---|---|---|
+| 4P | Classic Cross | 14×14 | 160 squares, central 8×8 + 3-rank wings |
+| 4P | Grand Cross | 16×16 | 192 squares, central 8×8 + 4-rank wings |
+| 4P | Compact Cross | 12×12 | 128 squares, 8-wide centre |
+| 4P | Mini Cross | 11×11 | 85 squares, 5 pieces + 5 pawns per army, no castling |
+| 4P | Open Court | 14×14 | full square, no cut corners |
+| 4P | United Front | 16×8 | rectangle, two armies per long side |
+| 4P | Deep Front | 16×10 | rectangle |
+| 4P | Broad Front | 24×10 | wide rectangle, two armies per side |
+| 4P | Center Court | 8×8 | 6 pieces + 6 pawns per army around a 4×4 court |
+| 4P | Four Corners | 8×8 | 4 pieces + 4 pawns per corner army, no queens |
+| 4P | Corner Kings | 8×8 | Four Corners with king/rook swapped |
+| 4P | Twin Queens | 14×14 | classic cross + two extra queens per army + 8 pits |
+| 4P | Octagon Cross | 24×24 | 420 squares, one army per edge of a large octagon |
+| 4P | Hexagon Cross | 24×16 | 276 squares, wide hexagon frame |
+| 3P | Classic Cross 3P | 14×14 | three armies; the fourth wing is open flanking space |
+| 3P | Compact Cross 3P | 12×12 | compact three-arm cross |
+| 5P | Fortress | 16×16 | four edge armies + a fifth in the centre fortress |
+| 5P | Stronghold | 18×18 | full square, fifth army in a central bunker |
+| 5P | Citadel | 18×18 | full square, fifth army as a central ring |
 
-Each army starts on its own outer wing:
+The map picker groups these by player count. The old two-map cycle
+button is gone.
 
-- Red at the top (back rank row 0, pawns row 1),
-- Blue on the right (back rank column 13, pawns column 12),
-- Yellow at the bottom (back rank row 13, pawns row 12),
-- Green on the left (back rank column 0, pawns column 1).
+## Seats and movement
 
-The third rank of each wing is empty. Pieces are a normal 16-piece army:
-rook, knight, bishop, queen, king, bishop, knight, rook, plus eight
-pawns. On Grand Cross the eight pieces are centred on the 10-wide wing.
+Every map defines seats. A seat stores:
 
-## Turn order and movement
+- the colour (red/blue/yellow/green, plus purple for 5P);
+- its back-rank coordinates and piece order;
+- its pawn-start coordinates and pawn direction;
+- its promotion squares (any playable square on the map's promotion
+  line);
+- whether castling is available.
 
-- Clockwise: **Red → Blue → Yellow → Green**. Eliminated armies are
-  skipped.
-- Pieces move as in classical chess.
-- Pawns move toward the centre. They promote on their owner's eighth
-  rank, i.e. the far side of the central board:
-  - Red row 8, Yellow row 7, Green column 8, Blue column 7.
-- Double pawn move from the start rank, en passant, and castling are
-  supported and can be disabled in settings.
-- A move is legal only if it does not leave the mover's own king in
-  check. Multiple enemy armies can give check.
-- Castling is along the player's own back rank. The king and rook must
-  be on their home squares, the path must be empty, and the king may
-  not start in, pass through, or land on an attacked square.
+Current order is:
+
+- 4P: **Red → Blue → Yellow → Green** (clockwise on the classic cross);
+- 3P: **Red → Blue → Yellow**;
+- 5P: **Red → Blue → Yellow → Green → Purple** (purple is the centre
+  army).
+
+Pieces move as in classical chess. Pawns advance along their seat's
+direction, capture diagonally, may double-move from a pawn-start square
+and promote on the map's promotion line. Twin Queens adds extra queens
+and makes eight mid-board squares pits (unplayable, and nothing can
+slide through them). Mini/Compact/Four Corners/Center maps may have
+smaller armies and no castling. Fortress/Stronghold/Citadel give the
+fifth army a central setup; its pawns move upward and promote on the
+map's line.
+
+A move is legal only if it does not leave the mover's own king in
+check. Multiple enemy armies can give check.
 
 ## Elimination and points
 
@@ -53,29 +77,45 @@ pawns. On Grand Cross the eight pieces are centred on the 10-wide wing.
   - checkmate or stalemate gives 20 points to the player who delivered
     it (the previous mover).
 - The last active army wins. The side panel shows points and who is
-  eliminated. A 75-lap no-capture/no-pawn rule ends in a draw; other
+  eliminated. A 75-move no-capture/no-pawn rule ends in a draw; other
   draw claims are not implemented yet.
 
 ## Settings
 
-In the 4P window:
+In the 3–5P window:
 
-- map: Classic Cross 14×14 / Grand Cross 16×16;
+- map (grouped picker);
 - auto-queen;
 - points on/off;
 - castling on/off;
 - double pawn move on/off;
 - en passant on/off.
 
-Online, the host's settings are sent with the initial state; guests
-receive them. Guests cannot change the host's rules.
+Online, the host's map is fixed when the room is created and sent with
+the initial state; guests receive the seat count and colour order.
+Guests cannot change the host's rules. 3P rooms have three seats, 4P
+rooms four seats and 5P rooms five seats.
 
-## Not implemented in 1.2.0
+## Skins in online play
+
+The armies keep their seat colours for readability, so the piece colour
+cannot show the chosen skin. Instead:
+
+- the player roster shows a small king preview and the skin name for
+  every online player;
+- the moving piece uses that player's skin during the slide animation;
+- skin ids are exchanged in the encrypted start/lobby/profile messages
+  and update live if a player changes skin;
+- custom skins are not transferred; the receiver only renders a skin it
+  already has and falls back to its own for unknown ids.
+
+## Not implemented in 1.4.0
 
 - teams (2v2 etc.) and team-specific rules;
 - clocks and timeouts;
 - bots;
-- the other 4playerchess.plus board shapes;
-- 3/5/6/8/10/12-player formats;
-- draw claims beyond the 75-lap rule;
+- 6/8/10/12-player formats;
+- Breach's falling wall and Nexus's river/forest rules;
+- remaining special boards from the site;
+- draw claims beyond the long no-progress rule;
 - host migration.

@@ -5,15 +5,15 @@ Chess: Upgrader Edition — code is MIT licensed (see LICENSE).
 
 1. Chess.com Neo piece skin
 ---------------------------
-The repository does not contain the Chess.com Neo PNG files. At runtime
-the application may download them from images.chesscomfiles.com, or the
-user may place a compatible skin folder in their own data directory.
-Chess.com, the Chess.com name, the Neo piece set and related marks are
-the property of Chess.com, LLC. This project is not affiliated with,
-endorsed by or sponsored by Chess.com. Redistribution of the skin is
-subject to Chess.com's terms; do not commit the PNG files to this
-repository or bundle them in a public release without checking those
-terms.
+The source repository does not contain the Chess.com Neo PNG files. At
+runtime the application may download them from images.chesscomfiles.com,
+or the user may place a compatible skin folder in their own data
+directory. Some standalone builds may carry a copy so the first launch
+works offline. Chess.com, the Chess.com name, the Neo piece set and
+related marks are the property of Chess.com, LLC. This project is not
+affiliated with, endorsed by or sponsored by Chess.com. Redistribution
+of the skin is subject to Chess.com's terms; check those terms before
+redistributing a build that contains it.
 
 2. 4playerchess.plus
 --------------------
@@ -36,17 +36,24 @@ that does not affect the produced application's licensing.
 The UI uses fonts installed on the user's system (for example Segoe UI,
 DejaVu Sans, Noto Sans). No font files are distributed here.
 The application ships with original synthesized WAV fallbacks generated
-with simple sine/noise synthesis. On first run it may download the
-Chess.com default sound WAVs from a public community mirror into the
-user's data directory (`sounds/chesscom/`). Those files are not included
-in this repository or in the release assets; rights in the Chess.com
-sounds belong to Chess.com, and the download is a convenience for
-personal use. If the download is unavailable, the synthesized sounds are
-used. Animations are drawn with Tk canvas primitives; no Chess.com
-animation files are included.
+with simple sine/noise synthesis. The built-in "Duolingo" and "Chess in
+the Park" sound packs are also generated locally with the same synthesis
+and are not official audio from Duolingo or Discord. If the Chess.com
+sound pack is selected and missing, the app may download the Chess.com
+default WAVs from a public community mirror into the user's data
+directory (`sounds/chesscom/`). Those files are not included in this
+repository; rights in the Chess.com sounds belong to Chess.com, and the
+download is a convenience for personal use. If the download is
+unavailable, the synthesized sounds are used. Animations are drawn with
+Tk canvas primitives; no Chess.com animation files are included.
+
+The built-in "Duolingo" and "Chess in the Park" piece skins are colour
+treatments generated at runtime from the bundled Chess.com art. They are
+not official Duolingo or Discord assets and do not imply affiliation.
 
 5. Trademarks
 -------------
 "Chess.com", "Duolingo", "Discord" and "4 Player Chess +" are trademarks
 of their respective owners. They are used only to describe compatibility,
-inspiration or planned animation styles, not to imply affiliation.
+inspiration or visual styles, not to imply affiliation, endorsement or
+official assets.

@@ -43,10 +43,10 @@ from pathlib import Path
 from tkinter import colorchooser, filedialog, font as tkfont
 
 try:
-    from PIL import Image, ImageDraw, ImageTk
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageTk
     HAS_PIL = True
 except Exception:  # Pillow is only needed for image skins and the editor
-    Image = ImageDraw = ImageTk = None
+    Image = ImageDraw = ImageFilter = ImageFont = ImageTk = None
     HAS_PIL = False
 
 try:
@@ -70,7 +70,7 @@ except Exception:
 # ============================================================
 
 APP_TITLE = "Chess: Upgrader Edition"
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.4.0"
 BOARD_SIZE = 640
 CELL = BOARD_SIZE // 8
 WINDOW_W = 1174
@@ -356,7 +356,7 @@ class Skin:
 
     @property
     def board_piece_size(self):
-        return 82 if self.images else 64
+        return 68 if self.images else 62
 
     def copy_images(self):
         if not self.images:
@@ -436,6 +436,82 @@ def classic_skin():
         CLASSIC_SKIN_ID, "Классика", "встроенный",
         images=None, path=None, builtin=True,
     )
+
+
+_THEME_SKIN_CACHE = {}
+
+
+def _piece_font_path():
+    for path in (
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "C:/Windows/Fonts/seguisym.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "/System/Library/Fonts/Apple Symbols.ttf",
+        "/Library/Fonts/Arial Unicode.ttf",
+    ):
+        if Path(path).is_file():
+            return path
+    return None
+
+
+def _tint_image(image, colour, outline):
+    image = image.convert("RGBA")
+    alpha = image.getchannel("A")
+    solid = Image.new("RGBA", image.size, colour)
+    solid.putalpha(alpha)
+    if not outline:
+        return solid
+    grown = alpha.filter(ImageFilter.MaxFilter(5))
+    edge = Image.new("RGBA", image.size, outline)
+    edge.putalpha(grown)
+    edge.alpha_composite(solid)
+    return edge
+
+
+def theme_skin(skin_id, name, light, dark, outline):
+    """A built-in recoloured set derived from the active Chess.com art.
+
+    These are original colour treatments for use in this game; they are
+    not official Duolingo or Discord assets.
+    """
+    if not HAS_PIL:
+        return None
+    key = (skin_id, light, dark, outline)
+    cached = _THEME_SKIN_CACHE.get(key)
+    if cached is not None:
+        return cached
+    base = None
+    try:
+        base = _read_skin_dir(SKINS_DIR / CHESSCOM_SKIN_ID)
+    except Exception:
+        base = None
+    images = {}
+    if base is not None and base.images:
+        for code in PIECE_CODES:
+            image = base.images[code]
+            colour = light if code[0] == "w" else dark
+            images[code] = _tint_image(image, colour, outline)
+    else:
+        font_path = _piece_font_path()
+        try:
+            font = ImageFont.truetype(font_path, 196) if font_path else \
+                ImageFont.load_default()
+        except Exception:
+            font = ImageFont.load_default()
+        for code in PIECE_CODES:
+            image = Image.new("RGBA", (PIECE_IMAGE_SIZE, PIECE_IMAGE_SIZE),
+                              (0, 0, 0, 0))
+            draw = ImageDraw.Draw(image)
+            colour = light if code[0] == "w" else dark
+            draw.text((PIECE_IMAGE_SIZE // 2, PIECE_IMAGE_SIZE // 2),
+                      GLYPHS[code[1]], font=font, fill=colour, anchor="mm",
+                      stroke_width=4, stroke_fill=outline)
+            images[code] = image
+    skin = Skin(skin_id, name, "встроенный", images=images,
+                path=None, builtin=True)
+    _THEME_SKIN_CACHE[key] = skin
+    return skin
 
 
 def _read_skin_dir(path):
@@ -756,7 +832,19 @@ class SkinManager:
         )
         users = [skin for skin in loaded if skin.id != CHESSCOM_SKIN_ID]
         users.sort(key=lambda skin: skin.name.lower())
-        self.skins = ([chesscom] if chesscom else []) + users + [classic_skin()]
+        themes = []
+        if HAS_PIL:
+            if chesscom is not None:
+                _THEME_SKIN_CACHE.clear()
+            for sid, name, light, dark, outline in (
+                ("duolingo", "Duolingo", "#f7f7f7", "#58cc02", "#20330f"),
+                ("park", "Chess in the Park", "#f2e2c4", "#6b4a2f", "#24180f"),
+            ):
+                skin = theme_skin(sid, name, light, dark, outline)
+                if skin is not None:
+                    themes.append(skin)
+        self.skins = (([chesscom] if chesscom else []) + themes + users
+                      + [classic_skin()])
 
         state = read_state()
         self.state_active = state.get("active_skin")
@@ -894,12 +982,14 @@ class SoundManager:
         self._ready = False
         self._player = None
         self._ensure_files()
+        self._ensure_theme_packs()
 
     # ---------- Chess.com sound pack ----------
 
-    def has_pack(self):
+    def has_pack(self, pack="chesscom"):
+        folder = self.dir / pack if pack in ("chesscom", "duolingo", "park") else self.dir
         for name in CHESSCOM_SOUND_FILES:
-            path = self.pack_dir / (name + ".wav")
+            path = folder / (name + ".wav")
             try:
                 if not path.is_file() or path.stat().st_size < 1000:
                     return False
@@ -979,8 +1069,8 @@ class SoundManager:
             out.append(value * amp * envelope * fade)
         return out
 
-    def _write(self, name, samples, rate=44100):
-        path = self.dir / (name + ".wav")
+    def _write(self, name, samples, rate=44100, directory=None):
+        path = (directory or self.dir) / (name + ".wav")
         try:
             with wave.open(str(path), "wb") as handle:
                 handle.setnchannels(1)
@@ -1043,6 +1133,65 @@ class SoundManager:
             except Exception:
                 pass
 
+    def _ensure_theme_packs(self):
+        duolingo = {
+            "move": lambda: self._tone(880, 0.045, 0.30, 18, noise=0.05),
+            "capture": lambda: (self._tone(440, 0.10, 0.34, 14, noise=0.25)
+                                + self._tone(330, 0.08, 0.20, 16)),
+            "castle": lambda: (self._tone(660, 0.05, 0.28, 16)
+                               + [0.0] * 1500
+                               + self._tone(880, 0.06, 0.28, 16)),
+            "check": lambda: (self._tone(1175, 0.08, 0.32, 9)
+                              + [0.0] * 600
+                              + self._tone(1568, 0.10, 0.30, 9)),
+            "promote": lambda: sum((self._tone(f, 0.08, 0.30, 5)
+                                    for f in (523, 659, 784, 1047)), []),
+            "win": lambda: sum((self._tone(f, 0.13, 0.28, 4)
+                                for f in (659, 784, 988, 1319)), []),
+            "lose": lambda: sum((self._tone(f, 0.14, 0.25, 5)
+                                 for f in (392, 330, 262)), []),
+            "draw": lambda: (self._tone(523, 0.10, 0.24, 5)
+                             + [0.0] * 700 + self._tone(523, 0.12, 0.22, 5)),
+            "illegal": lambda: self._tone(196, 0.12, 0.26, 5, noise=0.10),
+            "notify": lambda: (self._tone(880, 0.06, 0.28, 8)
+                               + [0.0] * 400 + self._tone(1175, 0.08, 0.26, 8)),
+        }
+        park = {
+            "move": lambda: self._tone(170, 0.04, 0.40, 30, noise=0.65),
+            "capture": lambda: (self._tone(95, 0.10, 0.44, 24, noise=0.72)
+                                + self._tone(70, 0.12, 0.24, 20, noise=0.35)),
+            "castle": lambda: (self._tone(180, 0.04, 0.38, 30, noise=0.6)
+                               + [0.0] * 1800
+                               + self._tone(210, 0.05, 0.38, 30, noise=0.6)),
+            "check": lambda: (self._tone(660, 0.08, 0.34, 8)
+                              + [0.0] * 700 + self._tone(880, 0.11, 0.30, 7)),
+            "promote": lambda: sum((self._tone(f, 0.07, 0.30, 6)
+                                    for f in (392, 523, 659, 784)), []),
+            "win": lambda: sum((self._tone(f, 0.13, 0.28, 5)
+                                for f in (523, 659, 784, 1047)), []),
+            "lose": lambda: sum((self._tone(f, 0.14, 0.24, 6)
+                                 for f in (392, 330, 262)), []),
+            "draw": lambda: (self._tone(440, 0.10, 0.22, 6)
+                             + [0.0] * 700 + self._tone(440, 0.12, 0.20, 6)),
+            "illegal": lambda: self._tone(120, 0.13, 0.30, 4, noise=0.15),
+            "notify": lambda: (self._tone(660, 0.06, 0.28, 8)
+                               + [0.0] * 500 + self._tone(990, 0.08, 0.24, 8)),
+        }
+        for pack, builders in (("duolingo", duolingo), ("park", park)):
+            folder = self.dir / pack
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                continue
+            for name, builder in builders.items():
+                path = folder / (name + ".wav")
+                if path.is_file() and path.stat().st_size > 1000:
+                    continue
+                try:
+                    self._write(name, builder(), directory=folder)
+                except Exception:
+                    pass
+
     # ---------- playback ----------
 
     def _find_player(self):
@@ -1067,7 +1216,10 @@ class SoundManager:
             return
         if name not in self.NAMES:
             return
-        path = self.pack_dir / (name + ".wav")
+        pack = getattr(self.settings, "sound_pack", "chesscom")
+        pack_dir = self.dir / pack if pack in ("chesscom", "duolingo",
+                                               "park") else self.dir
+        path = pack_dir / (name + ".wav")
         if not path.is_file():
             path = self.dir / (name + ".wav")
         if not path.is_file():
@@ -1762,32 +1914,388 @@ class ChessGame:
 # FOUR-PLAYER FREE-FOR-ALL
 # ============================================================
 
-FOUR_COLORS = ("R", "B", "Y", "G")  # top, right, bottom, left
+FOUR_COLORS = ("R", "B", "Y", "G")
 FOUR_NAMES = {
     "R": "Красные", "B": "Синие", "Y": "Жёлтые", "G": "Зелёные",
+    "P": "Фиолетовые",
 }
 FOUR_HEX = {
     "R": "#e2584c", "B": "#4f8df7", "Y": "#ffd400", "G": "#81b64c",
+    "P": "#b174e8",
 }
 FOUR_DARK = {
     "R": "#8f3129", "B": "#28508f", "Y": "#8a7400", "G": "#4b7026",
+    "P": "#623d86",
 }
 FOUR_BACK = ("R", "N", "B", "Q", "K", "B", "N", "R")
+FOUR_BACK_KQ = ("R", "N", "B", "K", "Q", "B", "N", "R")
+FOUR_BACK_6 = ("R", "N", "B", "Q", "K", "N")
+FOUR_BACK_5 = ("R", "N", "B", "Q", "K")
 FOUR_PIECE_VALUE = {"P": 1, "N": 3, "B": 5, "R": 5, "Q": 9, "K": 0}
-FOUR_VARIANTS = {
-    "classic_cross_14": {
-        "label": "Classic Cross 14×14",
-        "size": 14,
-    },
-    "grand_cross_16": {
-        "label": "Grand Cross 16×16",
-        "size": 16,
-    },
-}
 
 
-def four_variant(size):
-    return "grand_cross_16" if int(size) >= 16 else "classic_cross_14"
+def _seq(a, b):
+    return tuple(range(a, b + 1))
+
+
+def _seat(color, rows, cols, playable, edge=None, offset=0, pieces=None,
+          back=None, pawns=None, direction=None, promo_line=None,
+          castling=None, setup=None):
+    """One army. Coordinates are board (row, col); direction is (dr, dc)."""
+    if setup is None:
+        if edge not in ("top", "bottom", "left", "right"):
+            raise ValueError("seat needs an edge or an explicit setup")
+        pieces = tuple(pieces or (FOUR_BACK if edge in ("top", "right")
+                                  else FOUR_BACK_KQ))
+        n = len(pieces)
+        if n < 1:
+            raise ValueError("empty army")
+        if edge == "top":
+            back = [(0, offset + i) for i in range(n)]
+            pawns = [(1, offset + i) for i in range(n)]
+            direction = (1, 0)
+            line = ("row", 7)
+        elif edge == "bottom":
+            back = [(rows - 1, offset + i) for i in range(n)]
+            pawns = [(rows - 2, offset + i) for i in range(n)]
+            direction = (-1, 0)
+            line = ("row", rows - 8)
+        elif edge == "left":
+            back = [(offset + i, 0) for i in range(n)]
+            pawns = [(offset + i, 1) for i in range(n)]
+            direction = (0, 1)
+            line = ("col", 7)
+        else:
+            back = [(offset + i, cols - 1) for i in range(n)]
+            pawns = [(offset + i, cols - 2) for i in range(n)]
+            direction = (0, -1)
+            line = ("col", cols - 8)
+        setup = ([(r, c, kind) for (r, c), kind in zip(back, pieces)]
+                 + [(r, c, "P") for r, c in pawns])
+        if promo_line is None:
+            promo_line = line
+    else:
+        setup = list(setup)
+        if back is None:
+            # Keep an explicit back line only when it is a real 8-wide rank.
+            back = []
+        if pawns is None:
+            pawns = [(r, c) for r, c, kind in setup if kind == "P"]
+        if direction is None:
+            direction = (1, 0)
+        if promo_line is None:
+            promo_line = ("row", 0)
+    line_kind, line_no = promo_line
+    if line_kind == "row":
+        promo = {(r, c) for r, c in playable if r == line_no}
+    else:
+        promo = {(r, c) for r, c in playable if c == line_no}
+    back = tuple(back)
+    pawns = tuple(pawns)
+    if castling is None:
+        castling = len(back) == 8
+    return {
+        "color": color,
+        "dir": direction,
+        "back": back,
+        "pawns": pawns,
+        "promo": promo,
+        "setup": setup,
+        "home": set(back) | set(pawns),
+        "castling": bool(castling),
+    }
+
+
+def _variant(vid, label, rows, cols, playable, seats, note=""):
+    return {
+        "label": label,
+        "rows": rows,
+        "cols": cols,
+        "size": max(rows, cols),
+        "playable": set(playable),
+        "seats": seats,
+        "players": len(seats),
+        "note": note,
+    }
+
+
+def _cut_corners(rows, cols, cut):
+    playable = set()
+    for r in range(rows):
+        for c in range(cols):
+            if (r < cut or r >= rows - cut) and (c < cut or c >= cols - cut):
+                continue
+            playable.add((r, c))
+    return playable
+
+
+def _t2(vid, label, rows, cols, cut, inset):
+    playable = _cut_corners(rows, cols, cut)
+    seats = [
+        _seat("R", rows, cols, playable, edge="top", offset=inset,
+              pieces=FOUR_BACK),
+        _seat("B", rows, cols, playable, edge="right", offset=inset,
+              pieces=FOUR_BACK),
+        _seat("Y", rows, cols, playable, edge="bottom", offset=inset,
+              pieces=FOUR_BACK_KQ),
+        _seat("G", rows, cols, playable, edge="left", offset=inset,
+              pieces=FOUR_BACK_KQ),
+    ]
+    return _variant(vid, label, rows, cols, playable, seats)
+
+
+def _rect(vid, label, rows, cols, armies_per_side=2):
+    playable = {(r, c) for r in range(rows) for c in range(cols)}
+    seats = []
+    top_colors = ("R", "Y")
+    bottom_colors = ("B", "G")
+    for i in range(armies_per_side):
+        offset = (cols - 8 * armies_per_side) // 2 + 8 * i
+        seats.append(_seat(top_colors[i], rows, cols, playable,
+                           edge="top", offset=offset, pieces=FOUR_BACK))
+        seats.append(_seat(bottom_colors[i], rows, cols, playable,
+                           edge="bottom", offset=offset,
+                           pieces=FOUR_BACK_KQ))
+    return _variant(vid, label, rows, cols, playable, seats)
+
+
+def _rB(vid, label, rows, cols, cut, armies, army_width=8, pieces=None):
+    """Edge armies on a rectangle with optional cut corners."""
+    top = [False] * cols
+    bottom = [False] * cols
+    left = [False] * rows
+    right = [False] * rows
+    for edge, offset, _color in armies:
+        line = {"top": top, "bottom": bottom,
+                "left": left, "right": right}[edge]
+        for i in range(offset, offset + army_width):
+            line[i] = True
+    playable = {(r, c) for r in range(rows) for c in range(cols)}
+    for e in range(cut):
+        for c in range(cols):
+            if not top[c]:
+                playable.discard((e, c))
+            if not bottom[c]:
+                playable.discard((rows - 1 - e, c))
+        for r in range(rows):
+            if not left[r]:
+                playable.discard((r, e))
+            if not right[r]:
+                playable.discard((r, cols - 1 - e))
+    seats = []
+    for edge, offset, color in armies:
+        pcs = tuple(pieces or (FOUR_BACK if edge in ("top", "right")
+                               else FOUR_BACK_KQ))
+        if edge in ("bottom", "left"):
+            pcs = tuple(reversed(pcs))
+        seats.append(_seat(color, rows, cols, playable, edge=edge,
+                           offset=offset, pieces=pcs,
+                           castling=(army_width == 8)))
+    return _variant(vid, label, rows, cols, playable, seats)
+
+
+def _build_four_variants():
+    variants = {}
+    variants["classic_cross_14"] = _t2(
+        "classic_cross_14", "Classic Cross 14×14", 14, 14, 3, 3,
+    )
+    variants["grand_cross_16"] = _t2(
+        "grand_cross_16", "Grand Cross 16×16", 16, 16, 4, 4,
+    )
+    variants["compact_cross_12"] = _t2(
+        "compact_cross_12", "Compact Cross 12×12", 12, 12, 2, 2,
+    )
+    variants["open_court_14"] = _t2(
+        "open_court_14", "Open Court 14×14", 14, 14, 0, 3,
+    )
+    variants["mini_cross_11"] = _build_mini_cross()
+    variants["united_front_16"] = _rect(
+        "united_front_16", "United Front 16×8", 8, 16,
+    )
+    variants["deep_front_16"] = _rect(
+        "deep_front_16", "Deep Front 16×10", 10, 16,
+    )
+    variants["broad_front_24"] = _rect(
+        "broad_front_24", "Broad Front 24×10", 10, 24,
+    )
+    variants["center_court_8"] = _rB(
+        "center_court_8", "Center Court 8×8", 8, 8, 0,
+        [("top", 0, "R"), ("right", 0, "B"),
+         ("bottom", 2, "Y"), ("left", 2, "G")],
+        army_width=6, pieces=FOUR_BACK_6,
+    )
+    variants["four_corners_8"] = _rB(
+        "four_corners_8", "Four Corners 8×8", 8, 8, 0,
+        [("top", 4, "R"), ("right", 4, "B"),
+         ("bottom", 0, "Y"), ("left", 0, "G")],
+        army_width=4, pieces=("K", "B", "N", "R"),
+    )
+    variants["corner_kings_8"] = _rB(
+        "corner_kings_8", "Corner Kings 8×8", 8, 8, 0,
+        [("top", 4, "R"), ("right", 4, "B"),
+         ("bottom", 0, "Y"), ("left", 0, "G")],
+        army_width=4, pieces=("R", "B", "N", "K"),
+    )
+    variants["twin_queens_14"] = _build_twin_queens()
+    variants["octagon_cross_24"] = _rB(
+        "octagon_cross_24", "Octagon Cross 24×24", 24, 24, 3,
+        [("top", 8, "R"), ("right", 8, "B"),
+         ("bottom", 8, "Y"), ("left", 8, "G")],
+    )
+    variants["hexagon_cross_24"] = _rB(
+        "hexagon_cross_24", "Hexagon Cross 24×16", 16, 24, 3,
+        [("top", 8, "R"), ("right", 4, "B"),
+         ("bottom", 8, "Y"), ("left", 4, "G")],
+    )
+    # Three-player rooms use three of the four arms; the unused wing
+    # stays open as flanking space. The site itself has no 3P format,
+    # so these are original variants built on the same rules.
+    for base_id, vid, label in (
+            ("classic_cross_14", "classic_cross_3p",
+             "Classic Cross 3P 14×14"),
+            ("compact_cross_12", "compact_cross_3p",
+             "Compact Cross 3P 12×12")):
+        base = variants[base_id]
+        seats = [seat for seat in base["seats"] if seat["color"] != "G"]
+        variants[vid] = _variant(
+            vid, label, base["rows"], base["cols"],
+            base["playable"], seats, note="3 армии",
+        )
+    variants["fortress_16"] = _build_fortress()
+    variants["stronghold_18"] = _build_stronghold()
+    variants["citadel_18"] = _build_citadel()
+    for v in variants.values():
+        # Extra served queens added after the base seat must be in home too.
+        for seat in v["seats"]:
+            seat["home"] = set(seat["home"])
+            seat["promo"] &= set(v["playable"])
+            for r, c, _kind in seat["setup"]:
+                if (r, c) not in v["playable"]:
+                    raise ValueError(
+                        f"{v['label']}: setup {(r, c)} outside board "
+                        f"({v['rows']}x{v['cols']})"
+                    )
+    return variants
+
+
+def _build_mini_cross():
+    rows = cols = 11
+    playable = _cut_corners(rows, cols, 3)
+    seats = [
+        _seat("R", rows, cols, playable, edge="top", offset=3,
+              pieces=FOUR_BACK_5, castling=False),
+        _seat("B", rows, cols, playable, edge="right", offset=3,
+              pieces=FOUR_BACK_5, castling=False),
+        _seat("Y", rows, cols, playable, edge="bottom", offset=3,
+              pieces=("R", "N", "B", "K", "Q"), castling=False),
+        _seat("G", rows, cols, playable, edge="left", offset=3,
+              pieces=("R", "N", "B", "K", "Q"), castling=False),
+    ]
+    return _variant("mini_cross_11", "Mini Cross 11×11",
+                     rows, cols, playable, seats)
+
+
+def _build_twin_queens():
+    v = _t2("twin_queens_14", "Twin Queens 14×14", 14, 14, 3, 3)
+    pits = ((4, 8), (4, 9), (8, 9), (9, 9), (9, 5), (9, 4),
+            (5, 4), (4, 4))
+    v["playable"] -= set(pits)
+    extra = {
+        "R": ((2, 6), (2, 7)),
+        "B": ((6, 11), (7, 11)),
+        "Y": ((11, 6), (11, 7)),
+        "G": ((6, 2), (7, 2)),
+    }
+    for seat in v["seats"]:
+        for r, c in extra[seat["color"]]:
+            seat["setup"].append((r, c, "Q"))
+            seat["home"].add((r, c))
+        seat["promo"] &= v["playable"]
+    return v
+
+
+def _build_fortress():
+    rows = cols = 16
+    playable = _cut_corners(rows, cols, 4)
+    seats = [
+        _seat("R", rows, cols, playable, edge="top", offset=4,
+              pieces=FOUR_BACK),
+        _seat("B", rows, cols, playable, edge="right", offset=4,
+              pieces=FOUR_BACK),
+        _seat("Y", rows, cols, playable, edge="bottom", offset=4,
+              pieces=FOUR_BACK_KQ),
+        _seat("G", rows, cols, playable, edge="left", offset=4,
+              pieces=FOUR_BACK_KQ),
+    ]
+    back = [(8, 4 + i) for i in range(8)]
+    pawns = [(7, 4 + i) for i in range(8)]
+    setup = ([(r, c, kind) for (r, c), kind in zip(back, FOUR_BACK)]
+             + [(r, c, "P") for r, c in pawns])
+    seats.append(_seat("P", rows, cols, playable, setup=setup,
+                       back=back, pawns=pawns, direction=(-1, 0),
+                       promo_line=("row", 1), castling=True))
+    return _variant("fortress_16", "Fortress 16×16 (5 игроков)",
+                     rows, cols, playable, seats,
+                     note="Пятая армия в центре")
+
+
+def _build_stronghold():
+    rows = cols = 18
+    playable = {(r, c) for r in range(rows) for c in range(cols)}
+    seats = [
+        _seat("R", rows, cols, playable, edge="top", offset=5,
+              pieces=FOUR_BACK, promo_line=("row", 7)),
+        _seat("B", rows, cols, playable, edge="right", offset=5,
+              pieces=FOUR_BACK, promo_line=("col", 10)),
+        _seat("Y", rows, cols, playable, edge="bottom", offset=5,
+              pieces=FOUR_BACK_KQ, promo_line=("row", 10)),
+        _seat("G", rows, cols, playable, edge="left", offset=5,
+              pieces=FOUR_BACK_KQ, promo_line=("col", 7)),
+    ]
+    setup = [
+        (10, 7, "R"), (10, 8, "N"), (10, 9, "N"), (10, 10, "R"),
+        (9, 8, "K"), (9, 9, "Q"), (8, 8, "B"), (8, 9, "B"),
+        *[(r, c, "P") for r, c in
+          ((7, 7), (7, 8), (7, 9), (7, 10),
+           (8, 7), (9, 7), (8, 10), (9, 10))],
+    ]
+    seats.append(_seat("P", rows, cols, playable, setup=setup,
+                       direction=(-1, 0), promo_line=("row", 0),
+                       castling=False))
+    return _variant("stronghold_18", "Stronghold 18×18 (5 игроков)",
+                     rows, cols, playable, seats,
+                     note="Пятая армия в бункере")
+
+
+def _build_citadel():
+    rows = cols = 18
+    playable = {(r, c) for r in range(rows) for c in range(cols)}
+    seats = [
+        _seat("R", rows, cols, playable, edge="top", offset=5,
+              pieces=FOUR_BACK, promo_line=("row", 7)),
+        _seat("B", rows, cols, playable, edge="right", offset=5,
+              pieces=FOUR_BACK, promo_line=("col", 10)),
+        _seat("Y", rows, cols, playable, edge="bottom", offset=5,
+              pieces=FOUR_BACK_KQ, promo_line=("row", 10)),
+        _seat("G", rows, cols, playable, edge="left", offset=5,
+              pieces=FOUR_BACK_KQ, promo_line=("col", 7)),
+    ]
+    ring = [
+        (11, 6, "R"), (11, 7, "N"), (11, 8, "K"),
+        (11, 9, "Q"), (11, 10, "N"), (11, 11, "R"),
+        (10, 6, "B"), (10, 11, "B"),
+        *[(r, c, "P") for r in (6, 7, 8, 9) for c in (6, 11)],
+        *[(6, c, "P") for c in (7, 8, 9, 10)],
+    ]
+    seats.append(_seat("P", rows, cols, playable, setup=ring,
+                       direction=(-1, 0), promo_line=("row", 0),
+                       castling=False))
+    return _variant("citadel_18", "Citadel 18×18 (5 игроков)",
+                     rows, cols, playable, seats,
+                     note="Пятая армия кольцом")
+
+
+FOUR_VARIANTS = _build_four_variants()
 
 
 class FourPlayerGame:
@@ -1804,18 +2312,23 @@ class FourPlayerGame:
 
     def reset(self):
         info = FOUR_VARIANTS[self.variant]
+        self.rows = int(info["rows"])
+        self.cols = int(info["cols"])
         self.size = int(info["size"])
-        self.wing = 3
-        self.start = 3 if self.size == 14 else 4
-        self.span = 8
-        self.playable = self._playable_squares()
-        self.board = [["." for _ in range(self.size)]
-                      for _ in range(self.size)]
-        self.active = list(FOUR_COLORS)
+        self.playable = set(info["playable"])
+        self.seats = list(info["seats"])
+        self.seat_map = {seat["color"]: seat for seat in self.seats}
+        self.colors = [seat["color"] for seat in self.seats]
+        self.board = [["." for _ in range(self.cols)]
+                      for _ in range(self.rows)]
+        self.active = list(self.colors)
         self.eliminated = []
         self.turn_index = 0
-        self.points = {color: 0 for color in FOUR_COLORS}
-        self.castling = {color: {"L", "R"} for color in FOUR_COLORS}
+        self.points = {color: 0 for color in self.colors}
+        self.castling = {
+            color: ({"L", "R"} if seat["castling"] else set())
+            for color, seat in self.seat_map.items()
+        }
         self.en_passant = None
         self.en_passant_capture = None
         self.last_move = set()
@@ -1834,43 +2347,21 @@ class FourPlayerGame:
         self._setup_armies()
 
     def _playable_squares(self):
-        squares = set()
-        for r in range(self.size):
-            for c in range(self.size):
-                if r < self.wing or r >= self.size - self.wing:
-                    ok = self.wing <= c < self.size - self.wing
-                else:
-                    ok = True
-                if ok:
-                    squares.add((r, c))
-        return squares
+        return set(FOUR_VARIANTS[self.variant]["playable"])
 
     def inside(self, r, c):
         return (r, c) in self.playable
 
     def _setup_armies(self):
-        lo, hi = self.start, self.start + self.span - 1
-        # Top: red, back rank row 0, pawns row 1.
-        for i, kind in enumerate(FOUR_BACK):
-            self.board[0][lo + i] = "R" + kind
-            self.board[1][lo + i] = "RP"
-        # Bottom: yellow, back rank size-1, pawns size-2.
-        for i, kind in enumerate(FOUR_BACK):
-            self.board[self.size - 1][lo + i] = "Y" + kind
-            self.board[self.size - 2][lo + i] = "YP"
-        # Left: green, back rank col 0, pawns col 1.
-        for i, kind in enumerate(FOUR_BACK):
-            self.board[lo + i][0] = "G" + kind
-            self.board[lo + i][1] = "GP"
-        # Right: blue, back rank size-1, pawns size-2.
-        for i, kind in enumerate(FOUR_BACK):
-            self.board[lo + i][self.size - 1] = "B" + kind
-            self.board[lo + i][self.size - 2] = "BP"
+        for seat in self.seats:
+            color = seat["color"]
+            for r, c, kind in seat["setup"]:
+                self.board[r][c] = color + kind
 
     # ---------- helpers ----------
 
     def current(self):
-        return FOUR_COLORS[self.turn_index]
+        return self.colors[self.turn_index]
 
     def owner(self, cell):
         return cell[0] if cell and cell != "." else None
@@ -1882,9 +2373,9 @@ class FourPlayerGame:
         return other != color
 
     def _next_index(self, index):
-        for step in range(1, len(FOUR_COLORS) + 1):
-            idx = (index + step) % len(FOUR_COLORS)
-            if FOUR_COLORS[idx] in self.active:
+        for step in range(1, len(self.colors) + 1):
+            idx = (index + step) % len(self.colors)
+            if self.colors[idx] in self.active:
                 return idx
         return index
 
@@ -1892,31 +2383,16 @@ class FourPlayerGame:
         self.turn_index = self._next_index(self.turn_index)
 
     def _is_back(self, color, r, c):
-        if color in ("R", "Y"):
-            return r == (0 if color == "R" else self.size - 1)
-        return c == (0 if color == "G" else self.size - 1)
+        return (r, c) in self.seat_map[color]["back"]
 
     def _pawn_dir(self, color):
-        return {"R": (1, 0), "Y": (-1, 0),
-                "G": (0, 1), "B": (0, -1)}[color]
+        return self.seat_map[color]["dir"]
 
     def _pawn_start(self, color, r, c):
-        if color == "R":
-            return r == 1
-        if color == "Y":
-            return r == self.size - 2
-        if color == "G":
-            return c == 1
-        return c == self.size - 2
+        return (r, c) in self.seat_map[color]["pawns"]
 
     def _promotion_square(self, color, r, c):
-        if color == "R":
-            return r == 8
-        if color == "Y":
-            return r == 7
-        if color == "G":
-            return c == 8
-        return c == 7
+        return (r, c) in self.seat_map[color]["promo"]
 
     def find_king(self, color):
         for r, c in self.playable:
@@ -2070,50 +2546,50 @@ class FourPlayerGame:
     def _castle_moves(self, color, r, c):
         if not getattr(self, "castling_enabled", True):
             return []
-        if color not in self.active or self.in_check(color):
+        seat = self.seat_map[color]
+        back = seat["back"]
+        if color not in self.active or not back or not seat["castling"]:
+            return []
+        if self.in_check(color):
+            return []
+        try:
+            king_idx = back.index((r, c))
+        except ValueError:
+            return []
+        if self.board[r][c] != color + "K":
             return []
         moves = []
-        if color in ("R", "Y"):
-            row = 0 if color == "R" else self.size - 1
-            if r != row or c != self.start + 4:
-                return []
-            for side, rook_col, step in (("L", self.start, -1),
-                                         ("R", self.start + 7, 1)):
-                if side not in self.castling[color]:
-                    continue
-                rook = self.board[row][rook_col]
-                if rook != color + "R":
-                    continue
-                between = range(c + step, rook_col, step)
-                if any(self.board[row][cc] != "." for cc in between):
-                    continue
-                path = (c + step, c + 2 * step)
-                if any(self.attacked(row, cc, other)
-                       for cc in path for other in self.active
-                       if other != color):
-                    continue
-                moves.append((r, c, row, c + 2 * step, "castle"))
-        else:
-            col = 0 if color == "G" else self.size - 1
-            if c != col or r != self.start + 4:
-                return []
-            for side, rook_row, step in (("L", self.start, -1),
-                                         ("R", self.start + 7, 1)):
-                if side not in self.castling[color]:
-                    continue
-                rook = self.board[rook_row][col]
-                if rook != color + "R":
-                    continue
-                between = range(r + step, rook_row, step)
-                if any(self.board[rr][col] != "." for rr in between):
-                    continue
-                path = (r + step, r + 2 * step)
-                if any(self.attacked(rr, col, other)
-                       for rr in path for other in self.active
-                       if other != color):
-                    continue
-                moves.append((r, c, r + 2 * step, col, "castle"))
+        for step, side, rook_idx in ((-1, "L", 0),
+                                     (1, "R", len(back) - 1)):
+            if side not in self.castling[color]:
+                continue
+            rook_r, rook_c = back[rook_idx]
+            if self.board[rook_r][rook_c] != color + "R":
+                continue
+            between = range(king_idx + step, rook_idx, step)
+            if any(self.board[back[i][0]][back[i][1]] != "."
+                   for i in between):
+                continue
+            dest_idx = king_idx + 2 * step
+            if not 0 <= dest_idx < len(back):
+                continue
+            path = (back[king_idx + step], back[dest_idx])
+            if any(self.attacked(pr, pc, other)
+                   for pr, pc in path for other in self.active
+                   if other != color):
+                continue
+            nr, nc = back[dest_idx]
+            moves.append((r, c, nr, nc, "castle"))
         return moves
+
+    def _castle_rook_coords(self, color, r, c, nr, nc):
+        back = self.seat_map[color]["back"]
+        king_idx = back.index((r, c))
+        dest_idx = back.index((nr, nc))
+        step = 1 if dest_idx > king_idx else -1
+        rook_from = back[0] if step < 0 else back[-1]
+        rook_to = back[king_idx + step]
+        return rook_from, rook_to
 
     def _simulate(self, move):
         board = [row[:] for row in self.board]
@@ -2124,28 +2600,15 @@ class FourPlayerGame:
             capture = self.en_passant_capture
             if capture:
                 board[capture[0]][capture[1]] = "."
-            elif piece[0] in ("R", "Y"):
-                board[r][nc] = "."
             else:
-                board[nr][c] = "."
+                dr, dc = self._pawn_dir(piece[0])
+                board[nr - dr][nc - dc] = "."
         elif special == "castle":
-            # Move the rook as well.
-            if piece[0] in ("R", "Y"):
-                row = r
-                if nc > c:
-                    board[row][nc - 1] = board[row][self.start + 7]
-                    board[row][self.start + 7] = "."
-                else:
-                    board[row][nc + 1] = board[row][self.start]
-                    board[row][self.start] = "."
-            else:
-                col = c
-                if nr > r:
-                    board[nr - 1][col] = board[self.start + 7][col]
-                    board[self.start + 7][col] = "."
-                else:
-                    board[nr + 1][col] = board[self.start][col]
-                    board[self.start][col] = "."
+            rook_from, rook_to = self._castle_rook_coords(
+                piece[0], r, c, nr, nc,
+            )
+            board[rook_to[0]][rook_to[1]] = board[rook_from[0]][rook_from[1]]
+            board[rook_from[0]][rook_from[1]] = "."
         board[nr][nc] = piece
         return board
 
@@ -2231,8 +2694,8 @@ class FourPlayerGame:
         if special == "ep":
             captured_square = self.en_passant_capture
             if captured_square is None:
-                captured_square = (r, nc) if color in ("R", "Y") \
-                    else (nr, c)
+                dr, dc = self._pawn_dir(color)
+                captured_square = (nr - dr, nc - dc)
             captured_cell = self.board[captured_square[0]][captured_square[1]]
 
         # Castling rights are lost when the king/rook moves or a rook is taken.
@@ -2248,22 +2711,12 @@ class FourPlayerGame:
         if special == "ep":
             self.board[captured_square[0]][captured_square[1]] = "."
         if special == "castle":
-            if color in ("R", "Y"):
-                row = r
-                if nc > c:
-                    rook_from, rook_to = self.start + 7, nc - 1
-                else:
-                    rook_from, rook_to = self.start, nc + 1
-                self.board[row][rook_to] = self.board[row][rook_from]
-                self.board[row][rook_from] = "."
-            else:
-                col = c
-                if nr > r:
-                    rook_from, rook_to = self.start + 7, nr - 1
-                else:
-                    rook_from, rook_to = self.start, nr + 1
-                self.board[rook_to][col] = self.board[rook_from][col]
-                self.board[rook_from][col] = "."
+            rook_from, rook_to = self._castle_rook_coords(
+                color, r, c, nr, nc,
+            )
+            self.board[rook_to[0]][rook_to[1]] = \
+                self.board[rook_from[0]][rook_from[1]]
+            self.board[rook_from[0]][rook_from[1]] = "."
 
         new_promotion = False
         if kind == "P":
@@ -2296,14 +2749,10 @@ class FourPlayerGame:
             self.promoted.add((nr, nc))
         self.last_move = {(r, c), (nr, nc)}
         if special == "castle":
-            if color in ("R", "Y"):
-                self.last_move |= {(r, self.start + 7), (r, nc - 1)} \
-                    if nc > c else \
-                    {(r, self.start), (r, nc + 1)}
-            else:
-                self.last_move |= {(self.start + 7, c), (nr - 1, c)} \
-                    if nr > r else \
-                    {(self.start, c), (nr + 1, c)}
+            rook_from, rook_to = self._castle_rook_coords(
+                color, r, c, nr, nc,
+            )
+            self.last_move |= {rook_from, rook_to}
         self.last_mover = color
         self.halfmove_laps += 1
         if kind == "P" or captured:
@@ -2324,22 +2773,13 @@ class FourPlayerGame:
         }
 
     def _drop_rook_right(self, color, r, c):
-        if color in ("R", "Y"):
-            row = 0 if color == "R" else self.size - 1
-            if r != row:
-                return
-            if c == self.start:
-                self.castling[color].discard("L")
-            elif c == self.start + 7:
-                self.castling[color].discard("R")
-        else:
-            col = 0 if color == "G" else self.size - 1
-            if c != col:
-                return
-            if r == self.start:
-                self.castling[color].discard("L")
-            elif r == self.start + 7:
-                self.castling[color].discard("R")
+        back = self.seat_map[color]["back"]
+        if not back:
+            return
+        if (r, c) == back[0]:
+            self.castling[color].discard("L")
+        elif (r, c) == back[-1]:
+            self.castling[color].discard("R")
 
     def evaluate_status(self):
         self.check = {color for color in self.active if self.in_check(color)}
@@ -2382,8 +2822,8 @@ class FourPlayerGame:
             self.result = "win" if self.winner else "draw"
         else:
             # Skip the eliminated player's turn.
-            self.turn_index = self.turn_index % len(FOUR_COLORS)
-            if FOUR_COLORS[self.turn_index] not in self.active:
+            self.turn_index = self.turn_index % len(self.colors)
+            if self.colors[self.turn_index] not in self.active:
                 self._advance_turn()
 
     # ---------- network serialization ----------
@@ -2393,6 +2833,8 @@ class FourPlayerGame:
             "kind": "4p",
             "variant": self.variant,
             "size": self.size,
+            "rows": self.rows,
+            "cols": self.cols,
             "board": [list(row) for row in self.board],
             "active": list(self.active),
             "eliminated": [list(item) for item in self.eliminated],
@@ -2419,23 +2861,34 @@ class FourPlayerGame:
         }
 
     def load_state(self, state):
-        self.variant = state.get("variant", "classic_cross_14")
-        self.size = int(state.get("size", FOUR_VARIANTS[self.variant]["size"]))
-        self.wing = 3
-        self.start = 3 if self.size == 14 else 4
-        self.span = 8
-        self.playable = self._playable_squares()
+        variant = state.get("variant", "classic_cross_14")
+        if variant not in FOUR_VARIANTS:
+            variant = "classic_cross_14"
+        self.variant = variant
+        info = FOUR_VARIANTS[variant]
+        self.rows = int(info["rows"])
+        self.cols = int(info["cols"])
+        self.size = int(info["size"])
+        self.playable = set(info["playable"])
+        self.seats = list(info["seats"])
+        self.seat_map = {seat["color"]: seat for seat in self.seats}
+        self.colors = [seat["color"] for seat in self.seats]
         self.board = [list(row) for row in state["board"]]
         self.active = list(state["active"])
         self.eliminated = [tuple(item) for item in
                            state.get("eliminated") or []]
         self.turn_index = int(state.get("turn_index", 0))
-        self.points = {color: int(value) for color, value in
-                       state.get("points", {}).items()}
-        self.castling = {
-            color: set(state.get("castling", {}).get(color, []))
-            for color in FOUR_COLORS
+        self.points = {
+            color: int((state.get("points") or {}).get(color, 0))
+            for color in self.colors
         }
+        stored_castling = state.get("castling") or {}
+        self.castling = {}
+        for color in self.colors:
+            sides = set(stored_castling.get(color) or [])
+            if not self.seat_map[color]["castling"]:
+                sides = set()
+            self.castling[color] = sides & {"L", "R"}
         ep = state.get("en_passant")
         self.en_passant = tuple(ep) if ep else None
         ep_cap = state.get("en_passant_capture")
@@ -2450,15 +2903,11 @@ class FourPlayerGame:
         self.winner = state.get("winner")
         self.last_mover = state.get("last_mover")
         self.halfmove_laps = int(state.get("halfmove_laps", 0))
-        self.auto_queen = bool(state.get("auto_queen", self.auto_queen))
-        self.points_enabled = bool(state.get("points_enabled",
-                                            self.points_enabled))
-        self.castling_enabled = bool(state.get("castling_enabled",
-                                               self.castling_enabled))
-        self.double_pawn = bool(state.get("double_pawn", self.double_pawn))
-        self.en_passant_enabled = bool(
-            state.get("en_passant_enabled", self.en_passant_enabled)
-        )
+        self.auto_queen = bool(state.get("auto_queen", True))
+        self.points_enabled = bool(state.get("points_enabled", True))
+        self.castling_enabled = bool(state.get("castling_enabled", True))
+        self.double_pawn = bool(state.get("double_pawn", True))
+        self.en_passant_enabled = bool(state.get("en_passant_enabled", True))
 
 
 # ============================================================
@@ -3351,7 +3800,7 @@ class SettingsOverlay:
         self.card = tk.Frame(self.frame, bg=PANEL,
                              highlightbackground=BORDER, highlightthickness=1)
         self.card.place(relx=0.5, rely=0.5, anchor="center",
-                        width=self._k(660), height=self._k(680))
+                        width=self._k(660), height=self._k(700))
         self._build_card()
 
     def _modal_scale(self):
@@ -3363,7 +3812,7 @@ class SettingsOverlay:
         win_h = max(1, self.app.root.winfo_height())
         available_w = min(screen_w, win_w)
         available_h = min(screen_h, win_h)
-        limit = min((available_h - 24) / 680.0,
+        limit = min((available_h - 24) / 700.0,
                     (available_w - 24) / 660.0)
         return max(1.05, min(max(1.0, app_scale), 1.55, limit))
 
@@ -3384,7 +3833,7 @@ class SettingsOverlay:
         if abs(new_scale - self.k) < 0.002:
             return
         self.k = new_scale
-        self.card.place_configure(width=self._k(660), height=self._k(680))
+        self.card.place_configure(width=self._k(660), height=self._k(700))
         self._build_card()
 
     def _build_card(self):
@@ -3422,19 +3871,39 @@ class SettingsOverlay:
         self._toggle_row(body, "Координаты на доске", self.settings.show_coords,
                          self._set_coords)
 
-        av_row = tk.Frame(body, bg=PANEL, height=self._k(30))
-        av_row.pack(fill="x")
-        av_row.pack_propagate(False)
-        tk.Label(av_row, text="Звуки", bg=PANEL, fg=TEXT,
+        sound_row = tk.Frame(body, bg=PANEL, height=self._k(30))
+        sound_row.pack(fill="x")
+        sound_row.pack_propagate(False)
+        tk.Label(sound_row, text="Звуки", bg=PANEL, fg=TEXT,
                  font=self._f(13)).pack(side="left")
-        Toggle(av_row, self.settings.sound_enabled, self._set_sound,
+        Toggle(sound_row, self.settings.sound_enabled, self._set_sound,
                PANEL, scale=self.k * 0.86).pack(
-            side="left", padx=(self._k(8), self._k(22)))
-        tk.Label(av_row, text="Анимации Chess.com", bg=PANEL, fg=TEXT,
+            side="left", padx=(self._k(8), 0))
+        self.sound_pack_btn = RoundedButton(
+            sound_row, "", self._cycle_sound_pack,
+            width=self._k(160), height=self._k(25), bg=PANEL,
+            fill="#33312d", hover="#45423e", fg=MUTED,
+            font=self._f(10, True), radius=self._k(7),
+        )
+        self.sound_pack_btn.pack(side="right")
+
+        anim_row = tk.Frame(body, bg=PANEL, height=self._k(30))
+        anim_row.pack(fill="x")
+        anim_row.pack_propagate(False)
+        tk.Label(anim_row, text="Анимации", bg=PANEL, fg=TEXT,
                  font=self._f(13)).pack(side="left")
-        Toggle(av_row, self.settings.animations_enabled,
+        Toggle(anim_row, self.settings.animations_enabled,
                self._set_animations, PANEL,
-               scale=self.k * 0.86).pack(side="right")
+               scale=self.k * 0.86).pack(
+            side="left", padx=(self._k(8), 0))
+        self.anim_pack_btn = RoundedButton(
+            anim_row, "", self._cycle_animation_pack,
+            width=self._k(160), height=self._k(25), bg=PANEL,
+            fill="#33312d", hover="#45423e", fg=MUTED,
+            font=self._f(10, True), radius=self._k(7),
+        )
+        self.anim_pack_btn.pack(side="right")
+        self._update_pack_buttons()
 
         scale_row = tk.Frame(body, bg=PANEL)
         scale_row.pack(fill="x", pady=(self._k(4), 0))
@@ -3559,6 +4028,50 @@ class SettingsOverlay:
 
     def _set_animations(self, value):
         self.settings.animations_enabled = bool(value)
+        self.app.on_settings_changed()
+
+    SOUND_LABELS = {
+        "chesscom": "Chess.com",
+        "duolingo": "Duolingo",
+        "park": "Chess in the Park",
+        "synth": "Синтез",
+    }
+    ANIM_LABELS = {
+        "chesscom": "Chess.com",
+        "duolingo": "Duolingo",
+        "park": "Chess in the Park",
+    }
+
+    def _update_pack_buttons(self):
+        if hasattr(self, "sound_pack_btn"):
+            label = self.SOUND_LABELS.get(self.settings.sound_pack, "Синтез")
+            self.sound_pack_btn.set_text("Пак: " + label)
+        if hasattr(self, "anim_pack_btn"):
+            label = self.ANIM_LABELS.get(self.settings.animation_pack,
+                                         "Chess.com")
+            self.anim_pack_btn.set_text("Пак: " + label)
+
+    def _cycle_sound_pack(self):
+        keys = ("chesscom", "duolingo", "park", "synth")
+        try:
+            idx = keys.index(self.settings.sound_pack)
+        except ValueError:
+            idx = 0
+        self.settings.sound_pack = keys[(idx + 1) % len(keys)]
+        self._update_pack_buttons()
+        self.app.on_settings_changed()
+        self.app.sound.play("notify")
+        if self.settings.sound_pack == "chesscom":
+            self.app._download_sound_pack()
+
+    def _cycle_animation_pack(self):
+        keys = ("chesscom", "duolingo", "park")
+        try:
+            idx = keys.index(self.settings.animation_pack)
+        except ValueError:
+            idx = 0
+        self.settings.animation_pack = keys[(idx + 1) % len(keys)]
+        self._update_pack_buttons()
         self.app.on_settings_changed()
 
     def _set_ui_scale(self, value):
@@ -4696,8 +5209,10 @@ class ChessApp:
         for attr in ("sound_enabled", "animations_enabled"):
             if isinstance(state.get(attr), bool):
                 setattr(self.settings, attr, state[attr])
-        if state.get("sound_pack") in ("chesscom", "synth"):
+        if state.get("sound_pack") in ("chesscom", "duolingo", "park", "synth"):
             self.settings.sound_pack = state["sound_pack"]
+        if state.get("animation_pack") in ("chesscom", "duolingo", "park"):
+            self.settings.animation_pack = state["animation_pack"]
         for attr in ("four_auto_queen", "four_points", "four_castling",
                      "four_double_pawn", "four_en_passant"):
             if isinstance(state.get(attr), bool):
@@ -4728,6 +5243,9 @@ class ChessApp:
         self._network_overlay = None
         self.my_color = None
         self.online_players = []
+        self.opponent_skin = None
+        self.opponent_skin_id = None
+        self._peer_skins = {}
         self._net_seq = {}
         self.sound = SoundManager(self.settings)
         self._promotion = None
@@ -4935,8 +5453,8 @@ class ChessApp:
             border=GREEN,
         ).pack(side="left")
         RoundedButton(
-            nav, "4 ИГРОКА", self.open_four,
-            width=px(104), height=max(24, px(32)),
+            nav, "3–5 ИГРОКОВ", self.open_four,
+            width=px(124), height=max(24, px(32)),
             bg=TOPBAR_BG, fill="#2a2825", hover="#3a3733", fg=TEXT,
             font=sf(9, True), radius=px(7),
         ).pack(side="left", padx=(px(6), 0))
@@ -5282,6 +5800,8 @@ class ChessApp:
         self._draw_avatar("b")
         self.refresh()
         self._update_skin_status()
+        if self.network is not None:
+            self.network.publish({"kind": "profile"})
 
     def delete_skin(self, skin_id):
         if not self.skin_manager.delete_skin(skin_id):
@@ -5352,6 +5872,7 @@ class ChessApp:
                 if callback:
                     callback(False, str(error))
                 return
+            _THEME_SKIN_CACHE.clear()
             self.skin_manager.reload()
             skin = self.skin_manager.get(CHESSCOM_SKIN_ID)
             if skin is not None:
@@ -5468,7 +5989,11 @@ class ChessApp:
         avatar.create_oval(px(1), px(1), px(27), px(27), fill="#1b1b19",
                            outline="#3a3732", width=max(1, px(1)))
         king = "K" if color == "w" else "k"
-        self.skin.draw(avatar, px(14), px(14), king, px(26))
+        skin = self.skin
+        if (self.network is not None and self.my_color
+                and color != self.my_color and self.opponent_skin is not None):
+            skin = self.opponent_skin
+        skin.draw(avatar, px(14), px(14), king, px(26))
 
     def _build_side_panel(self):
         px = self._px
@@ -5808,6 +6333,23 @@ class ChessApp:
         elif self.game.check:
             self.sound.play("check")
 
+    def _animation_params(self):
+        pack = getattr(self.settings, "animation_pack", "chesscom")
+        if pack == "duolingo":
+            return 200, "back"
+        if pack == "park":
+            return 110, "quad"
+        return max(1, int(getattr(self.settings, "animation_ms", 130))), "cubic"
+
+    @staticmethod
+    def _ease(t, style):
+        if style == "back":
+            u = t - 1.0
+            return 1.0 + 2.7 * u ** 3 + 1.7 * u ** 2
+        if style == "quad":
+            return 1.0 - (1.0 - t) ** 2
+        return 1.0 - (1.0 - t) ** 3
+
     def _perform_move_animated(self, move, promotion=None):
         r, c, nr, nc, special = move
         piece = self.game.board[r][c]
@@ -5832,20 +6374,27 @@ class ChessApp:
         self.broadcast_network_state(self.game.to_state(), info)
 
         cell = self.cell
-        size = max(8, int(round(self.skin.board_piece_size * self.S)))
+        anim_skin = self.skin
+        if (self.network is not None and self.my_color
+                and self.opponent_skin is not None):
+            side = "w" if piece.isupper() else "b"
+            if side != self.my_color:
+                anim_skin = self.opponent_skin
+        size = max(8, int(round(anim_skin.board_piece_size * self.S)))
         x0 = c * cell + cell / 2
         y0 = r * cell + cell / 2
         x1 = nc * cell + cell / 2
         y1 = nr * cell + cell / 2
-        self.skin.draw(self.canvas, x0, y0, piece, size,
+        anim_skin.draw(self.canvas, x0, y0, piece, size,
                        tags=("anim_piece",))
         if rook_move is not None:
             (rr, rc), (rnr, rnc) = rook_move
             rook_piece = "R" if piece.isupper() else "r"
-            self.skin.draw(self.canvas, rc * cell + cell / 2,
+            anim_skin.draw(self.canvas, rc * cell + cell / 2,
                            rr * cell + cell / 2, rook_piece, size,
                            tags=("anim_rook",))
-        frames = max(1, int(getattr(self.settings, "animation_ms", 130) / 16))
+        duration, easing = self._animation_params()
+        frames = max(1, int(duration / 16))
         step = [0]
 
         def tick():
@@ -5856,7 +6405,7 @@ class ChessApp:
                 return
             step[0] += 1
             t = min(1.0, step[0] / frames)
-            eased = 1.0 - (1.0 - t) ** 3
+            eased = self._ease(t, easing)
             self.canvas.coords(
                 "anim_piece", x0 + (x1 - x0) * eased,
                 y0 + (y1 - y0) * eased,
@@ -5879,6 +6428,11 @@ class ChessApp:
             self._animating = False
             self._anim_hide = set()
             self.refresh()
+            if (info.get("captured") and self.settings.animation_pack
+                    in ("duolingo", "park")):
+                colour = (GREEN if self.settings.animation_pack == "duolingo"
+                          else "#c9965b")
+                self._flash_sparkle(nr, nc, colour)
             self._play_move_sound(info)
             self._finish_move_ui(info, mover, cooldown_before)
 
@@ -6010,7 +6564,6 @@ class ChessApp:
         sf = self._sf
         S = self.S
         cell = self.cell
-        piece_size = max(8, int(round(self.skin.board_piece_size * S)))
 
         check_square = None
         if self.game.check:
@@ -6057,7 +6610,16 @@ class ChessApp:
 
                 piece = self.game.board[r][cc]
                 if piece != "." and (r, cc) not in self._anim_hide:
-                    self.skin.draw(
+                    piece_skin = self.skin
+                    if (self.network is not None and self.my_color
+                            and self.opponent_skin is not None):
+                        side = "w" if piece.isupper() else "b"
+                        if side != self.my_color:
+                            piece_skin = self.opponent_skin
+                    piece_size = max(
+                        8, int(round(piece_skin.board_piece_size * S))
+                    )
+                    piece_skin.draw(
                         c, x + cell / 2, y + cell / 2, piece,
                         piece_size, tags=("board",), dim=dim,
                     )
@@ -6326,6 +6888,14 @@ class ChessApp:
     def on_network_event(self, data):
         if data.get("v") not in (None, NET_VERSION):
             return
+        skin_id = data.get("skin")
+        sender = data.get("_sender")
+        if skin_id and sender:
+            self._peer_skins[sender] = skin_id
+            if (self.four_window is not None and self.network is not None
+                    and self.network.mode == "4p"):
+                self.four_window.update_peer_skin(sender, skin_id)
+            self._update_peer_skin()
         kind = data.get("kind")
         session = self.network
         if self._network_overlay is not None:
@@ -6364,12 +6934,16 @@ class ChessApp:
         self.my_color = session.my_color
         self.online_players = players
         self._net_seq = {}
+        for item in players:
+            if item.get("pub") and item.get("skin"):
+                self._peer_skins[item["pub"]] = item["skin"]
         if session.mode == "2p":
             self.game.load_state(state)
             self.selected = None
             self._destinations = set()
             self._pending_game_over = False
             self._dismiss_banner()
+            self._update_peer_skin()
             self.refresh()
             self.toast(
                 f"Сетевая игра: вы {'белые' if self.my_color == 'w' else 'чёрные'}",
@@ -6384,6 +6958,23 @@ class ChessApp:
                 self._network_overlay.close(keep_session=True)
             except tk.TclError:
                 self._network_overlay = None
+
+    def _update_peer_skin(self):
+        if self.network is None or self.network.mode != "2p":
+            return
+        peer_id = None
+        for item in self.network.players:
+            if item.get("pub") != self.network.pub_b64:
+                peer_id = self._peer_skins.get(item.get("pub"))
+                break
+        if peer_id == self.opponent_skin_id:
+            return
+        self.opponent_skin_id = peer_id
+        self.opponent_skin = (self.skin_manager.get(peer_id)
+                              if peer_id else None) or self.skin
+        self._draw_avatar("w")
+        self._draw_avatar("b")
+        self.refresh()
 
     def apply_network_state(self, data):
         state = data.get("state")
@@ -6450,6 +7041,9 @@ class ChessApp:
             self.network = None
         self.my_color = None
         self.online_players = []
+        self.opponent_skin = None
+        self.opponent_skin_id = None
+        self._peer_skins = {}
         self._net_seq = {}
         if self.four_window is not None:
             self.four_window.network = None
@@ -6483,6 +7077,7 @@ class ChessApp:
             "sound_enabled": bool(self.settings.sound_enabled),
             "sound_volume": int(self.settings.sound_volume),
             "sound_pack": self.settings.sound_pack,
+            "animation_pack": self.settings.animation_pack,
             "animations_enabled": bool(self.settings.animations_enabled),
             "four_map": self.settings.four_map,
             "four_auto_queen": bool(self.settings.four_auto_queen),
@@ -6955,6 +7550,15 @@ class NetworkSession:
         self.code = normalize_room_code(code)
         self.name = (name or "Игрок")[:24]
         self.host = bool(host)
+        if mode == "2p":
+            self.color_order = ["w", "b"]
+        else:
+            variant = FOUR_VARIANTS.get(
+                getattr(app.settings, "four_map", "classic_cross_14"),
+                FOUR_VARIANTS["classic_cross_14"],
+            )
+            self.color_order = [seat["color"] for seat in variant["seats"]]
+        self.seats_count = len(self.color_order)
         self.topic = f"chessupgrader/v1/{mode}/" + room_hash(self.code)
         self.key = hashlib.scrypt(
             self.code.encode(), salt=b"chess-upgrader-v1",
@@ -6968,6 +7572,7 @@ class NetworkSession:
         self.pending = {}
         self.host_pub = self.pub_b64 if host else None
         self.accepted = {self.pub_b64: self.name} if host else {}
+        self.skins_by_pub = {self.pub_b64: app.skin.id}
         self.started = False
         self.my_color = None
         self.last_state = None
@@ -7062,6 +7667,7 @@ class NetworkSession:
             "mode": self.mode,
             "room": room_hash(self.code),
             "name": self.name,
+            "skin": getattr(self.app.skin, "id", ""),
             "seq": self.seq,
         })
         clear = json.dumps(data, ensure_ascii=False,
@@ -7087,26 +7693,36 @@ class NetworkSession:
         self.publish({
             "kind": "hello",
             "host_pub": self.host_pub,
-            "seats": 2 if self.mode == "2p" else 4,
+            "seats": self.seats_count,
+            "colors": list(self.color_order),
         })
 
     # ---------- lobby ----------
 
     def _colors(self):
-        return ("w", "b") if self.mode == "2p" else list(FOUR_COLORS)
+        return list(self.color_order)
 
     def _players_payload(self):
         colors = self._colors()
         return [
             {"name": item["name"], "pub": item["pub"],
-             "color": colors[i] if i < len(colors) else ""}
+             "color": colors[i] if i < len(colors) else "",
+             "skin": self.skins_by_pub.get(item["pub"], "")}
             for i, item in enumerate(self.players)
         ]
 
     def handle_hello(self, data, sender):
+        if data.get("skin"):
+            self.skins_by_pub[sender] = data["skin"]
         if not self.host:
             if self.host_pub is None:
                 self.host_pub = data.get("host_pub")
+            colors = data.get("colors")
+            if colors:
+                self.color_order = list(colors)
+                self.seats_count = len(colors)
+            elif data.get("seats"):
+                self.seats_count = int(data.get("seats"))
             return
         if sender in self.accepted:
             if self.host and self.started and self.last_state is not None:
@@ -7124,7 +7740,7 @@ class NetworkSession:
             return
         if sender in self.pending:
             return
-        seats = 2 if self.mode == "2p" else 4
+        seats = self.seats_count
         if len(self.players) + len(self.pending) >= seats:
             self.publish({"kind": "reject", "to": sender,
                           "message": "Комната заполнена"})
@@ -7157,6 +7773,11 @@ class NetworkSession:
         players = data.get("players") or []
         if not self.host:
             self.players = players
+            colors = [item.get("color") for item in players
+                      if item.get("color")]
+            if colors:
+                self.color_order = colors
+                self.seats_count = len(colors)
             if self.pub_b64 in [item.get("pub") for item in players]:
                 self.accepted[self.pub_b64] = self.name
             self.host_pub = data.get("host_pub") or self.host_pub
@@ -7164,7 +7785,7 @@ class NetworkSession:
     def start_game(self):
         if not self.host:
             return
-        seats = 2 if self.mode == "2p" else 4
+        seats = self.seats_count
         if len(self.players) < seats:
             return
         colors = self._colors()
@@ -7184,7 +7805,9 @@ class NetworkSession:
         self.my_color = my_color
         self.last_state = game_state
         self.publish({"kind": "start", "host_pub": self.host_pub,
-                      "players": players, "state": game_state})
+                      "players": players, "state": game_state,
+                      "seats": self.seats_count,
+                      "colors": list(self.color_order)})
         self.app.post(lambda: self.app.start_network_game(
             self, players, game_state,
         ))
@@ -7197,6 +7820,11 @@ class NetworkSession:
         self.host_pub = data.get("host_pub") or self.host_pub
         self.started = True
         self.players = players
+        colors = data.get("colors") or [item.get("color") for item in players
+                                        if item.get("color")]
+        if colors:
+            self.color_order = list(colors)
+        self.seats_count = int(data.get("seats", len(self.color_order)))
         self.last_state = state
         for item in players:
             if item.get("pub") == self.pub_b64:
@@ -7403,8 +8031,8 @@ class NetworkOverlay(tk.Toplevel):
             self.status_var.set("Игрок вышел.")
 
     def _update_players(self, players):
-        colors = ("w", "b") if self.mode == "2p" \
-            else list(FOUR_COLORS)
+        colors = list(self.session.color_order) if self.session else (
+            ["w", "b"] if self.mode == "2p" else list(FOUR_COLORS))
         lines = []
         for i, item in enumerate(players):
             name = item.get("name", "?")
@@ -7416,7 +8044,7 @@ class NetworkOverlay(tk.Toplevel):
                 self.session.pub_b64 else ""
             lines.append(f"• {name}{marker} — {color_name}")
         self.players_label.configure(text="\n".join(lines) or "—")
-        seats = 2 if self.mode == "2p" else 4
+        seats = self.session.seats_count if self.session else 2
         if self.session and self.session.host:
             self.start_btn.set_enabled(len(players) >= seats)
         elif self.session and any(item.get("pub") == self.session.pub_b64
@@ -7499,8 +8127,8 @@ class NetworkStatusOverlay(tk.Toplevel):
         tk.Label(card, text=session.code if session else "—", bg=PANEL,
                  fg=YELLOW, font=ui_font(16, True)).pack(anchor="w",
                                                           padx=18)
-        colors = ("w", "b") if session and session.mode == "2p" \
-            else list(FOUR_COLORS)
+        colors = list(session.color_order) if session else (
+            ["w", "b"] if self.mode == "2p" else list(FOUR_COLORS))
         lines = []
         for i, item in enumerate(session.players if session else []):
             color = item.get("color") or (colors[i] if i < len(colors)
@@ -7572,10 +8200,15 @@ class FourPlayerWindow(tk.Frame):
         self._result_frame = None
         self.network = None
         self.my_color = None
+        self._map_picker = None
+        self.player_skins = {color: app.skin
+                             for color in ("R", "B", "Y", "G", "P")}
         self._win_w = max(1000, app.root.winfo_width())
         self._win_h = max(720, app.root.winfo_height())
+        self._resize_after = None
 
         self.place(x=0, y=0, relwidth=1, relheight=1)
+        self.bind("<Configure>", self._on_resize)
         self._build()
         self.refresh()
         self.lift()
@@ -7596,8 +8229,11 @@ class FourPlayerWindow(tk.Frame):
         header.pack_propagate(False)
         title = tk.Frame(header, bg=ROOT_BG)
         title.pack(side="left")
-        tk.Label(title, text="4 PLAYER CHESS", bg=ROOT_BG, fg=TEXT,
-                 font=ui_font(24, True)).pack(anchor="w")
+        self.title_label = tk.Label(
+            title, text="4 PLAYER CHESS", bg=ROOT_BG, fg=TEXT,
+            font=ui_font(24, True),
+        )
+        self.title_label.pack(anchor="w")
         self.subtitle = tk.Label(
             title, text="", bg=ROOT_BG, fg=GREEN,
             font=ui_font(10, True),
@@ -7612,29 +8248,28 @@ class FourPlayerWindow(tk.Frame):
         body = tk.Frame(self, bg=ROOT_BG)
         body.pack(fill="both", expand=True, padx=18, pady=(10, 16))
 
-        board_px = min(self._win_h - 110, self._win_w - 360, 1000)
-        board_px = max(560, int(board_px))
-        side_w = max(300, min(380, self._win_w - board_px - 80))
-        self.cell = board_px / float(self.game.size)
-        self.board_px = board_px
-        self._content = tk.Frame(body, bg=ROOT_BG,
-                                 width=board_px + 16 + side_w,
-                                 height=board_px)
+        self._layout_geometry()
+        board_w, board_h = self.board_w, self.board_h
+        side_w, content_h = self._side_w, self._content_h
+        self._content = tk.Frame(
+            body, bg=ROOT_BG, width=board_w + 16 + side_w,
+            height=content_h,
+        )
         self._content.place(relx=0.5, rely=0.5, anchor="center")
-        board_wrap = tk.Frame(self._content, bg=ROOT_BG, width=board_px,
-                              height=board_px)
+        board_wrap = tk.Frame(self._content, bg=ROOT_BG, width=board_w,
+                              height=content_h)
         board_wrap.pack(side="left", fill="y")
         board_wrap.pack_propagate(False)
-        self.canvas = tk.Canvas(board_wrap, width=board_px,
-                                height=board_px, bg=ROOT_BG,
+        self.canvas = tk.Canvas(board_wrap, width=board_w,
+                                height=board_h, bg=ROOT_BG,
                                 highlightthickness=0, bd=0)
-        self.canvas.pack()
+        self.canvas.pack(expand=True)
         self.canvas.bind("<Button-1>", self._on_click)
         self.canvas.bind("<Motion>", self._on_motion)
         self.canvas.bind("<Leave>", lambda _e: self.canvas.configure(cursor=""))
 
         self.side = tk.Frame(self._content, bg=PANEL, width=side_w,
-                             height=board_px)
+                             height=content_h)
         self.side.pack(side="left", fill="y", padx=(16, 0))
         self.side.pack_propagate(False)
 
@@ -7642,38 +8277,17 @@ class FourPlayerWindow(tk.Frame):
                  font=ui_font(10, True)).pack(anchor="w", padx=14,
                                               pady=(12, 4))
         self.player_rows = {}
-        for color in FOUR_COLORS:
-            row = tk.Frame(self.side, bg=PANEL_2, height=54)
-            row.pack(fill="x", padx=12, pady=3)
-            row.pack_propagate(False)
-            swatch = tk.Frame(row, bg=FOUR_HEX[color], width=6)
-            swatch.pack(side="left", fill="y")
-            info = tk.Frame(row, bg=PANEL_2)
-            info.pack(side="left", fill="both", expand=True,
-                      padx=10, pady=5)
-            name = tk.Label(info, text=FOUR_NAMES[color], bg=PANEL_2,
-                            fg=TEXT, font=ui_font(13, True))
-            name.pack(anchor="w")
-            state = tk.Label(info, text="", bg=PANEL_2, fg=MUTED,
-                             font=ui_font(9))
-            state.pack(anchor="w")
-            points = tk.Label(row, text="0", bg=PANEL_2, fg=YELLOW,
-                              font=ui_font(15, True))
-            points.pack(side="right", padx=(0, 12))
-            self.player_rows[color] = {
-                "row": row, "swatch": swatch, "info": info,
-                "name": name, "state": state, "points": points,
-            }
+        self._build_player_rows()
 
         self.status = tk.Label(self.side, text="", bg=PANEL, fg=TEXT,
                                font=ui_font(12, True), justify="left",
-                               anchor="w", wraplength=292)
+                               anchor="w", wraplength=max(220, side_w - 28))
         self.status.pack(fill="x", padx=14, pady=(10, 4))
 
         controls = tk.Frame(self.side, bg=PANEL)
         controls.pack(fill="x", padx=12, pady=(4, 0))
         self.map_btn = RoundedButton(
-            controls, "", self._cycle_map, width=292, height=32,
+            controls, "", self._open_map_picker, width=292, height=32,
             bg=PANEL, fill="#33312d", hover="#45423e", fg=TEXT,
             font=ui_font(10, True), radius=8,
         )
@@ -7705,15 +8319,96 @@ class FourPlayerWindow(tk.Frame):
             font=ui_font(10, True), radius=9,
         ).pack(pady=(6, 0))
 
+    def _on_resize(self, event):
+        if event.widget is not self:
+            return
+        width = max(1000, event.width)
+        height = max(720, event.height)
+        if (width, height) == (self._win_w, self._win_h):
+            return
+        self._win_w, self._win_h = width, height
+        if self._resize_after is not None:
+            try:
+                self.after_cancel(self._resize_after)
+            except tk.TclError:
+                pass
+        self._resize_after = self.after(140, self._apply_resize)
+
+    def _apply_resize(self):
+        self._resize_after = None
+        if self._map_picker is not None:
+            self._close_map_picker()
+        self._rebuild_ui()
+
+    def _layout_geometry(self):
+        rows = max(1, self.game.rows)
+        cols = max(1, self.game.cols)
+        avail_w = max(420, self._win_w - 360)
+        avail_h = max(420, self._win_h - 120)
+        cell = max(16.0, min(avail_w / cols, avail_h / rows))
+        board_w = max(1, int(round(cell * cols)))
+        board_h = max(1, int(round(cell * rows)))
+        side_w = max(300, min(380, self._win_w - board_w - 80))
+        content_h = max(board_h, min(avail_h, 660))
+        self.cell = cell
+        self.board_w = board_w
+        self.board_h = board_h
+        self.board_px = max(board_w, board_h)
+        self._side_w = side_w
+        self._content_h = content_h
+
+    def _build_player_rows(self):
+        compact = len(self.game.colors) > 4
+        row_h = 46 if compact else 54
+        for color in self.game.colors:
+            row = tk.Frame(self.side, bg=PANEL_2, height=row_h)
+            row.pack(fill="x", padx=12, pady=3)
+            row.pack_propagate(False)
+            swatch = tk.Frame(row, bg=FOUR_HEX[color], width=6)
+            swatch.pack(side="left", fill="y")
+            info = tk.Frame(row, bg=PANEL_2)
+            info.pack(side="left", fill="both", expand=True,
+                      padx=10, pady=(4 if compact else 5))
+            name = tk.Label(info, text=FOUR_NAMES[color], bg=PANEL_2,
+                            fg=TEXT, font=ui_font(12 if compact else 13, True))
+            name.pack(anchor="w")
+            state = tk.Label(info, text="", bg=PANEL_2, fg=MUTED,
+                             font=ui_font(9))
+            state.pack(anchor="w")
+            points = tk.Label(row, text="0", bg=PANEL_2, fg=YELLOW,
+                              font=ui_font(14 if compact else 15, True))
+            points.pack(side="right", padx=(0, 12))
+            avatar = tk.Canvas(row, width=28, height=28, bg=PANEL_2,
+                               highlightthickness=0, bd=0)
+            avatar.pack(side="right", padx=(0, 2))
+            self.player_rows[color] = {
+                "row": row, "swatch": swatch, "info": info,
+                "name": name, "state": state, "points": points,
+                "avatar": avatar,
+            }
+
+    def _rebuild_ui(self):
+        self._dismiss_result()
+        self._close_map_picker()
+        self._animating = False
+        self._anim_hide = set()
+        for child in self.winfo_children():
+            child.destroy()
+        self.player_rows = {}
+        self._build()
+        self.refresh()
+
     def _toggle(self, parent, text, value, command):
-        row = tk.Frame(parent, bg=PANEL, height=32)
+        compact = len(self.game.colors) > 4
+        row = tk.Frame(parent, bg=PANEL, height=28 if compact else 32)
         row.pack(fill="x")
         row.pack_propagate(False)
         tk.Label(row, text=text, bg=PANEL, fg=TEXT,
-                 font=ui_font(10)).pack(side="left")
-        Toggle(row, value, command, PANEL, scale=0.86).pack(side="right")
+                 font=ui_font(9 if compact else 10)).pack(side="left")
+        Toggle(row, value, command, PANEL, scale=0.80 if compact else 0.86
+               ).pack(side="right")
 
-    # ---------- settings ----------
+    # ---------- map picker ----------
 
     def _host_can_change(self):
         if self.network is not None and self.my_color != "R":
@@ -7721,15 +8416,77 @@ class FourPlayerWindow(tk.Frame):
             return False
         return True
 
-    def _cycle_map(self):
+    def _open_map_picker(self):
+        if self._map_picker is not None:
+            return
         if not self._host_can_change():
             return
-        keys = list(FOUR_VARIANTS)
-        try:
-            idx = keys.index(self.settings.four_map)
-        except ValueError:
-            idx = 0
-        self.settings.four_map = keys[(idx + 1) % len(keys)]
+        if self.network is not None:
+            self.app.toast("Карту выбирают до создания комнаты", YELLOW)
+            return
+        overlay = tk.Frame(self, bg="#0d0d0c")
+        overlay.place(x=0, y=0, relwidth=1, relheight=1)
+        overlay.lift()
+        self._map_picker = overlay
+        card = tk.Frame(overlay, bg=PANEL,
+                        highlightbackground=BORDER, highlightthickness=1)
+        card.place(relx=0.5, rely=0.5, anchor="center",
+                   width=min(940, self._win_w - 40),
+                   height=min(640, self._win_h - 30))
+        header = tk.Frame(card, bg=PANEL, height=58)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        tk.Label(header, text="ВЫБОР КАРТЫ", bg=PANEL, fg=TEXT,
+                 font=ui_font(18, True)).pack(side="left", padx=22)
+        tk.Label(header, text="FFA · карта меняет стол и число армий",
+                 bg=PANEL, fg=MUTED, font=ui_font(10)).pack(
+            side="left", padx=8)
+        RoundedButton(
+            header, "×", self._close_map_picker, width=32, height=32,
+            bg=PANEL, fill="#33312d", hover="#45423e", fg=TEXT,
+            font=ui_font(18), radius=8,
+        ).pack(side="right", padx=16)
+        tk.Frame(card, bg=BORDER, height=1).pack(fill="x")
+        body = tk.Frame(card, bg=PANEL)
+        body.pack(fill="both", expand=True, padx=18, pady=10)
+        for group, title in (("3", "3 ИГРОКА"),
+                             ("4", "4 ИГРОКА"),
+                             ("5", "5 ИГРОКОВ")):
+            items = [(vid, v) for vid, v in FOUR_VARIANTS.items()
+                     if v["players"] == int(group)]
+            if not items:
+                continue
+            tk.Label(body, text=title, bg=PANEL, fg=GREEN,
+                     font=ui_font(10, True)).pack(anchor="w", pady=(4, 2))
+            grid = tk.Frame(body, bg=PANEL)
+            grid.pack(fill="x")
+            for idx, (vid, v) in enumerate(items):
+                active = vid == self.game.variant
+                RoundedButton(
+                    grid, v["label"], lambda name=vid: self._select_map(name),
+                    width=280, height=36, bg=PANEL,
+                    fill="#355126" if active else "#33312d",
+                    hover="#456b32" if active else "#45423e",
+                    fg=GREEN if active else TEXT,
+                    font=ui_font(9, True), radius=7,
+                ).grid(row=idx // 3, column=idx % 3, padx=4, pady=3)
+
+    def _close_map_picker(self):
+        if self._map_picker is not None:
+            try:
+                self._map_picker.destroy()
+            except tk.TclError:
+                pass
+            self._map_picker = None
+
+    def _select_map(self, variant):
+        if variant not in FOUR_VARIANTS:
+            return
+        if self.network is not None:
+            self.app.toast("Карту выбирают до создания комнаты", YELLOW)
+            return
+        self.settings.four_map = variant
+        self._close_map_picker()
         self.new_game()
         self.app.on_settings_changed()
 
@@ -7776,13 +8533,18 @@ class FourPlayerWindow(tk.Frame):
             self.app.toast("Новую партию начинает хост (красные)", YELLOW)
             return
         self._dismiss_result()
+        old = (self.game.rows, self.game.cols, tuple(self.game.colors))
         self.game = FourPlayerGame(self.settings.four_map)
         self._apply_settings()
-        self.cell = self.board_px / float(self.game.size)
         self.selected = None
         self._destinations = set()
         self._anim_hide = set()
-        self.refresh()
+        new = (self.game.rows, self.game.cols, tuple(self.game.colors))
+        if new != old:
+            self._rebuild_ui()
+        else:
+            self.cell = self.board_w / float(self.game.cols)
+            self.refresh()
         if self.network is not None:
             self.app.broadcast_network_state(
                 self.game.to_state(), {"new_game": True},
@@ -7854,9 +8616,11 @@ class FourPlayerWindow(tk.Frame):
         target = self.game.board[nr][nc]
         captured_cell = target
         if special == "ep":
-            captured_cell = self.game.board[r][nc] if \
-                self.game.owner(piece) in ("R", "Y") else \
-                self.game.board[nr][c]
+            cap = self.game.en_passant_capture
+            if cap is None:
+                dr, dc = self.game._pawn_dir(self.game.owner(piece))
+                cap = (nr - dr, nc - dc)
+            captured_cell = self.game.board[cap[0]][cap[1]]
         if self.settings.animations_enabled and self.settings.animation_ms > 0:
             self._animate_move(move, piece, captured_cell)
         info = self.game.make_move(move)
@@ -7907,22 +8671,22 @@ class FourPlayerWindow(tk.Frame):
         color = FOUR_HEX.get(owner, "#ffffff")
         self._anim_hide = {(nr, nc)}
         if special == "castle":
-            if self.game.owner(piece) in ("R", "Y"):
-                self._anim_hide |= {(r, self.game.start + 7),
-                                    (r, self.game.start)}
-            else:
-                self._anim_hide |= {(self.game.start + 7, c),
-                                    (self.game.start, c)}
+            rook_from, rook_to = self.game._castle_rook_coords(
+                owner, r, c, nr, nc,
+            )
+            self._anim_hide |= {rook_from, rook_to}
         self.refresh()
         self._animating = True
-        size = max(16, int(self.cell * 0.78))
+        size = max(14, int(self.cell * 0.72))
         x0 = c * self.cell + self.cell / 2
         y0 = r * self.cell + self.cell / 2
         x1 = nc * self.cell + self.cell / 2
         y1 = nr * self.cell + self.cell / 2
-        self.app.skin.draw_colored(self.canvas, x0, y0, kind, size,
-                                   color, tags=("anim_piece",))
-        frames = max(1, int(self.settings.animation_ms / 16))
+        skin = self.player_skins.get(owner, self.app.skin)
+        skin.draw_colored(self.canvas, x0, y0, kind, size,
+                          color, tags=("anim_piece",))
+        duration, easing = self.app._animation_params()
+        frames = max(1, int(duration / 16))
         step = [0]
 
         def tick():
@@ -7930,7 +8694,7 @@ class FourPlayerWindow(tk.Frame):
                 return
             step[0] += 1
             t = min(1.0, step[0] / frames)
-            eased = 1.0 - (1.0 - t) ** 3
+            eased = self.app._ease(t, easing)
             self.canvas.coords("anim_piece", x0 + (x1 - x0) * eased,
                                y0 + (y1 - y0) * eased)
             if t < 1.0:
@@ -7952,27 +8716,19 @@ class FourPlayerWindow(tk.Frame):
     def _draw_board(self):
         c = self.canvas
         c.delete("all")
-        size = self.game.size
+        rows, cols = self.game.rows, self.game.cols
         cell = self.cell
-        for r in range(size):
-            for cc in range(size):
+        for r in range(rows):
+            for cc in range(cols):
                 if not self.game.inside(r, cc):
                     continue
                 x = cc * cell
                 y = r * cell
                 base = LIGHT_SQUARE if (r + cc) % 2 == 0 else DARK_SQUARE
-                if r < 3 or r >= size - 3 or cc < 3 or cc >= size - 3:
-                    owner = None
-                    if r < 3:
-                        owner = "R"
-                    elif r >= size - 3:
-                        owner = "Y"
-                    elif cc < 3:
-                        owner = "G"
-                    elif cc >= size - 3:
-                        owner = "B"
-                    if owner:
-                        base = blend(base, FOUR_HEX[owner], 0.10)
+                for seat in self.game.seats:
+                    if (r, cc) in seat["home"]:
+                        base = blend(base, FOUR_HEX[seat["color"]], 0.10)
+                        break
                 c.create_rectangle(x, y, x + cell, y + cell,
                                    fill=base, outline="", tags=("square",))
         if self.game.last_move:
@@ -7995,9 +8751,9 @@ class FourPlayerWindow(tk.Frame):
             c.create_oval(cx - radius, cy - radius,
                           cx + radius, cy + radius,
                           fill="#1d3b12", outline="", tags=("dot",))
-        piece_size = max(12, int(cell * 0.78))
-        for r in range(size):
-            for cc in range(size):
+        piece_size = max(12, int(cell * 0.72))
+        for r in range(rows):
+            for cc in range(cols):
                 if not self.game.inside(r, cc):
                     continue
                 cell_value = self.game.board[r][cc]
@@ -8009,7 +8765,8 @@ class FourPlayerWindow(tk.Frame):
                 kind = self.game.kind(cell_value)
                 active = owner in self.game.active
                 color = FOUR_HEX.get(owner, "#ffffff") if active else "#8a857d"
-                self.app.skin.draw_colored(
+                piece_skin = self.player_skins.get(owner, self.app.skin)
+                piece_skin.draw_colored(
                     c, cc * self.cell + self.cell / 2,
                     r * self.cell + self.cell / 2, kind, piece_size,
                     color, tags=("piece",), dim=not active,
@@ -8023,31 +8780,20 @@ class FourPlayerWindow(tk.Frame):
                                    (r + 1) * cell - 1,
                                    outline=RED, width=max(2, cell * 0.06),
                                    tags=("check",))
-        # Coordinates on the central cross edges.
-        for i in range(8):
-            label = "abcdefgh"[i]
-            x = (3 + i + 0.5) * cell
-            c.create_text(x, 0.35 * cell, text=label, fill=MUTED,
-                          font=ui_font(max(8, int(cell * 0.20))), tags=("coord",))
-            c.create_text(x, (size - 0.35) * cell, text=label, fill=MUTED,
-                          font=ui_font(max(8, int(cell * 0.20))), tags=("coord",))
-        for i in range(8):
-            y = (3 + i + 0.5) * cell
-            c.create_text(0.35 * cell, y, text=str(8 - i), fill=MUTED,
-                          font=ui_font(max(8, int(cell * 0.20))), tags=("coord",))
-            c.create_text((size - 0.35) * cell, y, text=str(8 - i),
-                          fill=MUTED,
-                          font=ui_font(max(8, int(cell * 0.20))), tags=("coord",))
         c.tag_raise("check")
         c.tag_raise("piece")
 
     def _update_panels(self):
+        players = len(self.game.colors)
+        self.title_label.configure(
+            text=f"{players} PLAYER CHESS"
+        )
         self.subtitle.configure(
             text=f"{FOUR_VARIANTS[self.game.variant]['label']} · "
-                 f"Каждый сам за себя"
+                 + ("5 армий" if players > 4 else "Каждый сам за себя")
         )
         current = self.game.current()
-        for color in FOUR_COLORS:
+        for color in self.game.colors:
             row = self.player_rows[color]
             active = color in self.game.active
             card_bg = "#30352a" if color == current and active else PANEL_2
@@ -8056,12 +8802,21 @@ class FourPlayerWindow(tk.Frame):
             row["name"].configure(bg=card_bg, fg=TEXT if active else DIM)
             row["state"].configure(bg=card_bg)
             row["points"].configure(bg=card_bg)
+            avatar = row["avatar"]
+            avatar.configure(bg=card_bg)
+            avatar.delete("all")
+            skin = self.player_skins.get(color, self.app.skin)
+            skin.draw(avatar, 15, 15, "K", 28, dim=not active)
             if not active:
                 state = "выбыл"
             elif color == current:
                 state = "ходит"
             else:
                 state = "в игре"
+            if self.network is not None:
+                skin = self.player_skins.get(color)
+                if skin is not None and skin.id != "classic":
+                    state += " · " + skin.name
             row["state"].configure(text=state,
                                    fg=GREEN if color == current and active
                                    else MUTED)
@@ -8093,16 +8848,19 @@ class FourPlayerWindow(tk.Frame):
             frame = tk.Frame(self.canvas, bg=PANEL_2,
                              highlightbackground=BORDER,
                              highlightthickness=1)
+            result_w = max(320, min(self.board_w - 24,
+                                    int(self.board_w * 0.72)))
             frame.place(relx=0.5, rely=0.5, anchor="center",
-                        width=max(300, int(self.board_px * 0.55)))
+                        width=result_w)
             tk.Label(frame, text=title, bg=PANEL_2, fg=TEXT,
                      font=ui_font(22, True)).pack(padx=20, pady=(18, 4))
             scores = " · ".join(
                 f"{FOUR_NAMES[c]} {self.game.points[c]}"
-                for c in FOUR_COLORS
+                for c in self.game.colors
             )
             tk.Label(frame, text=scores, bg=PANEL_2, fg=MUTED,
-                     font=ui_font(10)).pack(padx=20)
+                     font=ui_font(10), wraplength=max(280, result_w - 40),
+                     justify="center").pack(padx=20)
             RoundedButton(
                 frame, "НОВАЯ ПАРТИЯ", self.new_game,
                 width=220, height=40, bg=PANEL_2, fill=GREEN,
@@ -8128,12 +8886,36 @@ class FourPlayerWindow(tk.Frame):
         self.network = session
         self.my_color = session.my_color
         self.online_players = players
+        old = (self.game.rows, self.game.cols, tuple(self.game.colors))
         self.game.load_state(state)
-        self.cell = self.board_px / float(self.game.size)
+        self.player_skins = {color: self.app.skin
+                             for color in ("R", "B", "Y", "G", "P")}
+        for item in players:
+            color = item.get("color")
+            if color in self.player_skins:
+                skin = self.app.skin_manager.get(item.get("skin"))
+                if skin is not None:
+                    self.player_skins[color] = skin
         self.selected = None
         self._destinations = set()
         self._dismiss_result()
-        self.refresh()
+        new = (self.game.rows, self.game.cols, tuple(self.game.colors))
+        if new != old:
+            self._rebuild_ui()
+        else:
+            self.cell = self.board_w / float(self.game.cols)
+            self.refresh()
+
+    def update_peer_skin(self, sender, skin_id):
+        if not skin_id:
+            return
+        for item in self.online_players:
+            if item.get("pub") == sender and item.get("color") in self.player_skins:
+                skin = self.app.skin_manager.get(skin_id)
+                if skin is not None:
+                    self.player_skins[item["color"]] = skin
+                    self.refresh()
+                return
 
     def apply_network_state(self, state, info=None):
         self._animating = False
@@ -8142,18 +8924,29 @@ class FourPlayerWindow(tk.Frame):
             self.canvas.delete("anim_piece")
         except (AttributeError, tk.TclError):
             pass
+        old = (self.game.rows, self.game.cols, tuple(self.game.colors))
         self.game.load_state(state)
-        self.cell = self.board_px / float(self.game.size)
+        new = (self.game.rows, self.game.cols, tuple(self.game.colors))
         self.selected = None
         self._destinations = set()
         self._dismiss_result()
-        self.refresh()
+        if new != old:
+            self._rebuild_ui()
+        else:
+            self.cell = self.board_w / float(self.game.cols)
+            self.refresh()
         if info:
             self._play_move_sound(info)
         if self.game.game_over:
             self.after(300, self._show_result)
 
     def close(self):
+        if self._resize_after is not None:
+            try:
+                self.after_cancel(self._resize_after)
+            except tk.TclError:
+                pass
+            self._resize_after = None
         if self.app.network is not None and self.app.network.mode == "4p":
             self.app.close_network()
         self.app.four_window = None

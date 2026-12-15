@@ -6,7 +6,7 @@
 [![Latest release](https://img.shields.io/github/v/release/kekkakkoke/chess-upgrader?label=release)](https://github.com/kekkakkoke/chess-upgrader/releases/latest)
 
 **Chess: Upgrader Edition** — a self-contained Tkinter chess game with a
-risk/reward piece upgrader, custom piece skins, four-player free-for-all,
+risk/reward piece upgrader, custom piece skins, 3–5 player free-for-all,
 Chess.com-style animations/sounds and encrypted room-code online play.
 Windows and Linux clients can play together. No account is required.
 
@@ -20,24 +20,37 @@ Windows and Linux clients can play together. No account is required.
   рулетку. Шанс зависит от ценности ставки и цели; провал уничтожает
   ставку. Неудачные взятия, кулдаун и настройки шансов.
 - **Скины:** Chess.com Neo (загружается с Chess.com при первом запуске),
-  встроенная «Классика», импорт ZIP/URL/папки и встроенный пиксельный
-  редактор с удалением сохранённых скинов. Пользовательские скины лежат вне репозитория.
-- **4-player free-for-all:** Classic Cross 14×14 и Grand Cross 16×16,
-  четыре армии, ход по часовой, очки за взятия, мат/пат выбивает армию,
-  серые фигуры остаются на доске, побеждает последняя армия. Стол
-  открывается внутри главного окна, как редактор скинов, а не отдельным
-  окном.
+  встроенные **Duolingo** и **Chess in the Park**, «Классика», импорт
+  ZIP/URL/папки и встроенный пиксельный редактор с удалением сохранённых
+  скинов. Duolingo/Park — оригинальные цветовые варианты на основе
+  скачанного арта, а не официальные ассеты. Пользовательские скины лежат
+  вне репозитория.
+- **3–5 игроков, 19 карт:** Classic/Grand/Compact/Mini Cross,
+  Open Court, United Front 16×8, Deep Front 16×10, Broad Front 24×10,
+  Center Court, Four Corners, Corner Kings, Twin Queens, Octagon Cross,
+  Hexagon Cross; 3P Classic/Compact и 5P Fortress/Stronghold/Citadel.
+  Четыре армии по часовой (плюс фиолетовая в центре у 5P), очки за
+  взятия, мат/пат выбивает армию, серые фигуры остаются на доске,
+  побеждает последняя армия. Карта выбирается в отдельном окне,
+  сгруппированном по числу игроков. Стол открывается внутри главного
+  окна, как редактор скинов.
 - **Онлайн по комнате:** код приглашения, подтверждение хостом,
   E2E-шифрование (AES-GCM) и подписи Ed25519. Публичный MQTT-релей,
-  без своего сервера. 2 игрока и 4-player FFA.
-- **Chess.com-style анимации:** плавный ход, рокировка, превращение,
-  взятие. Стиль переключается в настройках; Duolingo/Discord паки
-  запланированы.
+  без своего сервера. 2 игрока и FFA на 3–5 игроков.
+- **Анимации:** плавный ход, рокировка, превращение, взятие. В
+  настройках три пака: Chess.com (cubic), Duolingo (overshoot 200 мс) и
+  Chess in the Park (быстрый 110 мс). Цвет искры при взятии зависит от
+  пака.
 - **Звуки:** ход, взятие, рокировка, шах, превращение, победа,
-  поражение, ничья, запрещённый ход, уведомление. При первом запуске
-  игра скачивает готовый Chess.com-пак WAV в пользовательские данные;
-  в репозитории/релизе этих файлов нет. Если скачать не удалось,
-  используются синтезированные WAV.
+  поражение, ничья, запрещённый ход, уведомление. В настройках четыре
+  пака: Chess.com, Duolingo, Chess in the Park и оригинальный «Синтез».
+  Duolingo/Park WAV генерируются локально; Chess.com-пак скачивается при
+  первом выборе в пользовательские данные и не входит в
+  репозиторий/релиз. Если скачать не удалось, остаётся синтез.
+- **Скин противника в сети:** в 2P доска и аватары рисуют вашу сторону
+  вашим скином, а сторону соперника — его скином. В 4P в ростере видны
+  имя пака и мини-король каждого игрока. Смена скина в комнате
+  транслируется остальным.
 - **Chess.com-стиль:** верхняя панель с брендом и навигацией, тёмный
   шахматный фон, чистый сайдбар, золотой акцент апгрейдера.
 - **Адаптивное окно:** resize, F11 fullscreen, масштаб UI 60–100%,
@@ -52,10 +65,10 @@ Windows and Linux clients can play together. No account is required.
 
 | Платформа | Файл |
 |---|---|
-| Debian / Ubuntu amd64 | `chess-upgrader_1.2.0_amd64.deb` |
-| Linux AppImage | `Chess-Upgrader-1.2.0-x86_64.AppImage` |
-| Linux без FUSE | `chess-upgrader-1.2.0-linux-x86_64` |
-| Windows 10/11 x64 | `ChessUpgrader-1.2.0-win64.exe` |
+| Debian / Ubuntu amd64 | `chess-upgrader_1.4.0_amd64.deb` |
+| Linux AppImage | `Chess-Upgrader-1.4.0-x86_64.AppImage` |
+| Linux без FUSE | `chess-upgrader-1.4.0-linux-x86_64` |
+| Windows 10/11 x64 | `ChessUpgrader-1.4.0-win64.exe` |
 
 Внутри каждой сборки лежат Python, Tk, Pillow, paho-mqtt,
 cryptography и скин Chess.com Neo. Для локальной игры ничего
@@ -89,14 +102,14 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 ## Онлайн-игра
 
-1. Оба игрока запускают **одну и ту же версию** (1.2.0).
-2. Главное окно → **СЕТЬ** (2P) или **4P → СЕТЕВАЯ ИГРА** (4P).
+1. Оба игрока запускают **одну и ту же версию** (1.4.0).
+2. Главное окно → **СЕТЬ** (2P) или **3–5 ИГРОКОВ → СЕТЕВАЯ ИГРА**.
 3. Один игрок вводит имя и нажимает **СОЗДАТЬ**. Появляется код вида
    `TURC-6JNA-H74E`; передайте его другу.
 4. Друг вводит имя и код, нажимает **ВОЙТИ**.
 5. Хост видит запрос и нажимает **ПРИНЯТЬ**.
 6. Когда все места заняты, хост нажимает **НАЧАТЬ ИГРУ**.
-   2P: хост — белые, гость — чёрные. 4P: хост — красные, далее
+   2P: хост — белые, гость — чёрные. 3–5P: хост — красные, далее
    синие/жёлтые/зелёные по порядку принятия.
 
 Код комнаты — это приглашение; не публикуйте его. Хост может
@@ -124,21 +137,29 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 Архитектура и модель угроз: [docs/ONLINE.md](docs/ONLINE.md).
 
-## 4-player free-for-all
+## 3–5-player free-for-all
 
 ![Four-player board](docs/screenshots/four-player.png)
 
-- **Classic Cross 14×14** — 160 клеток: центр 8×8 + четыре крыла по 3 ряда.
-- **Grand Cross 16×16** — увеличенная карта.
-- Четыре армии: красные, синие, жёлтые, зелёные; ход по часовой.
-- Пешки идут к центру и превращаются на 8-й линии своего направления;
-  двойной ход, en passant, рокировка.
+- **19 карт:** 4P — Classic Cross 14×14, Grand Cross 16×16, Compact
+  Cross 12×12, Mini Cross 11×11, Open Court 14×14, United Front 16×8,
+  Deep Front 16×10, Broad Front 24×10, Center Court 8×8, Four Corners
+  8×8, Corner Kings 8×8, Twin Queens 14×14, Octagon Cross 24×24,
+  Hexagon Cross 24×16. 3P — Classic/Compact Cross 3P (третье крыло
+  открыто для фланговых манёвров). 5P — Fortress 16×16, Stronghold
+  18×18, Citadel 18×18 (пятая армия в центре).
+- Армии: красные, синие, жёлтые, зелёные; в 5P добавляются фиолетовые.
+  Ход по порядку мест; 3P — красные → синие → жёлтые.
+- У каждой карты свои линии превращения, направления пешек и рокировки;
+  Twin Queens добавляет ферзей и ямы, 5P-центр превращает пешки вверх.
+- Двойной ход, en passant, рокировка (где разрешена картой).
 - Мат или пат выбивает армию; её фигуры остаются серыми, неподвижными,
   но их можно взять.
 - Очки: пешка 1, конь 3, слон 5, ладья 5, ферзь 9; мат/пат +20.
   Побеждает последняя армия.
-- Настройки в 4P-окне: карта, авто-ферзь, очки, рокировка, двойной ход
-  пешки, en passant. В сети настройки задаёт хост.
+- Карта выбирается в окне выбора карт; настройки: авто-ферзь, очки,
+  рокировка, двойной ход пешки, en passant. В сети карту и настройки
+  задаёт хост.
 
 Правила и ограничения: [docs/FOUR_PLAYER.md](docs/FOUR_PLAYER.md).
 
@@ -146,10 +167,10 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 | | |
 |---|---|
-| ![Animation](docs/screenshots/animation.png) | ![Settings](docs/screenshots/settings.png) |
-| Анимация хода | Настройки звука/анимаций |
-| ![Online room](docs/screenshots/online-room.png) | ![Four-player](docs/screenshots/four-player.png) |
-| Комната по коду | 4-player Classic/Grand Cross в главном окне |
+| ![Skins](docs/screenshots/main.png) | ![Settings](docs/screenshots/settings.png) |
+| Скины Duolingo / Chess in the Park | Паки звука и анимаций |
+| ![Map picker](docs/screenshots/maps.png) | ![Five-player](docs/screenshots/five-player.png) |
+| Выбор из 19 карт | 5P Fortress: пятая армия в центре |
 
 ![Удаление скина](docs/screenshots/editor-delete.png)
 
@@ -162,7 +183,7 @@ Classic и Chess.com Neo защищены).
 - `Esc` — закрыть оверлей, выйти из fullscreen, отменить превращение.
 - `F11` — fullscreen.
 - Настройки → **Масштаб интерфейса** 60–100%.
-- В 4P-окне кнопка **Карта** переключает Classic/Grand Cross; **Новая
+- В окне 3–5P кнопка **Карта** открывает выбор из 19 карт; **Новая
   партия** сбрасывает стол.
 
 ## Тесты
@@ -172,8 +193,8 @@ python test_engine.py
 ```
 
 Проверяются perft (start depth 4 = 197281, Kiwipete depth 3 = 97862),
-правила шахмат, апгрейдер, кулдауны, 4P-ходы/превращение/рокировка/
-en passant/шах/выбывание/сериализация. Тестам не нужен дисплей; нужен
+правила шахмат, апгрейдер, кулдауны, 3–5P-ходы/превращение/рокировка/
+en passant/шах/выбывание/сериализация, а также все 19 карт. Тестам не нужен дисплей; нужен
 Tkinter (модуль импортируется) и опционально Pillow/paho/cryptography.
 
 CI: [.github/workflows/tests.yml](.github/workflows/tests.yml).
@@ -206,7 +227,7 @@ docs/
   INSTALL.txt              установка по ОС
   STANDALONE.txt           standalone-сборки
   ONLINE.md                сетевой протокол и безопасность
-  FOUR_PLAYER.md           правила 4P
+  FOUR_PLAYER.md           правила 3–5P и карты
   PACKAGING.md             сборка
   social-preview.png       превью репозитория
   screenshots/
@@ -219,25 +240,27 @@ packaging/
 .github/workflows/tests.yml
 ```
 
-## Ограничения 1.2.0
+## Ограничения 1.4.0
 
 - Только free-for-all; команды и часы не реализованы.
-- Две карты (Classic/Grand Cross), не все 15 карт 4playerchess.plus.
-- Нет режимов на 3/5/6+ игроков, ботов и случайного лобби — только
-  приглашение по коду.
+- 19 карт из 36; нет 6/8/10/12 игроков и особых карт Breach/Nexus.
+- Нет ботов и случайного лобби — только приглашение по коду.
 - Нет переноса хоста; публичный релей без SLA.
-- 4P — классические FFA-шахматы; апгрейдер остаётся в 2P-режиме.
+- 3–5P — классические FFA-шахматы; апгрейдер остаётся в 2P-режиме.
 - Звуки Chess.com скачиваются при первом запуске в данные пользователя,
   а не лежат в репозитории; права на них принадлежат Chess.com. Анимации
-  нарисованы самостоятельно на Tk canvas. См. NOTICE.
+  нарисованы самостоятельно на Tk canvas. Duolingo/Park скины и звуки —
+  оригинальные стилизации, не официальные ассеты Duolingo/Discord.
+  См. NOTICE.
 - macOS `.app` не собран (PyInstaller не кросс-компилирует macOS с
   Linux); исходник запускается на macOS.
 
 ## Roadmap
 
 - [ ] Команды 2v2 и таймеры.
-- [ ] Остальные карты/форматы 4playerchess.plus (3/5/6+).
-- [ ] Duolingo и Discord animation packs.
+- [x] 19 карт для 3/4/5 игроков (включая прямоугольные и 5P-центр).
+- [ ] Форматы 6/8/10/12 игроков и карты Breach/Nexus.
+- [x] Duolingo и Chess in the Park паки скинов, звуков и анимаций.
 - [ ] Перенос хоста и восстановление комнаты.
 - [ ] Опциональный Firebase/Supabase-релей.
 - [ ] macOS `.app`.
@@ -249,7 +272,9 @@ packaging/
 вручную). Права на скин, имя и товарные знаки Chess.com принадлежат
 Chess.com; проект не связан с Chess.com и не одобрен ими. Ссылки на
 4playerchess.plus — вдохновение для правил; код/карты/ассеты сайта не
-копировались. Синтезированные звуки и анимации — оригинальные.
+копировались. Синтезированные звуки и анимации — оригинальные. Duolingo/Park —
+неофициальные цветовые стилизации, не аффилированы с Duolingo или
+Discord.
 Подробнее: [NOTICE](NOTICE).
 
 ## Лицензия

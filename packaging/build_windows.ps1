@@ -5,7 +5,7 @@
 # chesscom_neo folder next to this script.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
-$Version = "1.2.0"
+$Version = "1.4.0"
 $Game = Join-Path (Split-Path $PSScriptRoot -Parent) "chess_upgrader.py"
 $Skin = Join-Path $env:APPDATA "chess_upgrader\skins\chesscom_neo"
 if (-not (Test-Path $Skin)) {
