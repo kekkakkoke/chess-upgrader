@@ -38,7 +38,10 @@ Windows and Linux clients can play together. No account is required.
   окна, как редактор скинов.
 - **Онлайн по комнате:** код приглашения, подтверждение хостом,
   E2E-шифрование (AES-GCM) и подписи Ed25519. Публичный MQTT-релей,
-  без своего сервера. 2 игрока и FFA на 3–5 игроков.
+  без своего сервера. 2 игрока и FFA на 3–5 игроков. `hello`/лобби/
+  старт повторяются до подтверждения, поэтому потерянное сообщение
+  брокера не оставляет комнату в вечном ожидании; код копируется
+  Ctrl+C и вставляется Ctrl+V.
 - **Анимации:** плавный ход, рокировка, превращение, взятие. В
   настройках три пака: Chess.com (плавный cubic), Duolingo (230 мс,
   overshoot + подскок) и Chess in the Park (быстрый 100 мс). Цвет искры
@@ -67,10 +70,10 @@ Windows and Linux clients can play together. No account is required.
 
 | Платформа | Файл |
 |---|---|
-| Debian / Ubuntu amd64 | `chess-upgrader_1.5.1_amd64.deb` |
-| Linux AppImage | `Chess-Upgrader-1.5.1-x86_64.AppImage` |
-| Linux без FUSE | `chess-upgrader-1.5.1-linux-x86_64` |
-| Windows 10/11 x64 | `ChessUpgrader-1.5.1-win64.exe` |
+| Debian / Ubuntu amd64 | `chess-upgrader_1.6.0_amd64.deb` |
+| Linux AppImage | `Chess-Upgrader-1.6.0-x86_64.AppImage` |
+| Linux без FUSE | `chess-upgrader-1.6.0-linux-x86_64` |
+| Windows 10/11 x64 | `ChessUpgrader-1.6.0-win64.exe` |
 
 Внутри каждой сборки лежат Python, Tk, Pillow, paho-mqtt,
 cryptography и скин Chess.com Neo. Для локальной игры ничего
@@ -104,10 +107,11 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 ## Онлайн-игра
 
-1. Оба игрока запускают **одну и ту же версию** (1.5.1).
+1. Оба игрока запускают **одну и ту же версию** (1.6.0).
 2. Главное окно → **СЕТЬ** (2P) или **3–5 ИГРОКОВ → СЕТЕВАЯ ИГРА**.
 3. Один игрок вводит имя и нажимает **СОЗДАТЬ**. Появляется код вида
-   `TURC-6JNA-H74E`; передайте его другу.
+   `TURC-6JNA-H74E`; скопируйте его кнопкой или Ctrl+C и передайте
+   другу. Ctrl+V вставляет код в поле.
 4. Друг вводит имя и код, нажимает **ВОЙТИ**.
 5. Хост видит запрос и нажимает **ПРИНЯТЬ**.
 6. Когда все места заняты, хост нажимает **НАЧАТЬ ИГРУ**.
@@ -247,7 +251,7 @@ packaging/
 .github/workflows/tests.yml
 ```
 
-## Ограничения 1.5.1
+## Ограничения 1.6.0
 
 - Только free-for-all; команды и часы не реализованы.
 - 19 карт из 36; нет 6/8/10/12 игроков и особых карт Breach/Nexus.

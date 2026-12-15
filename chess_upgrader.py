@@ -70,7 +70,7 @@ except Exception:
 # ============================================================
 
 APP_TITLE = "Chess: Upgrader Edition"
-APP_VERSION = "1.5.1"
+APP_VERSION = "1.6.0"
 BOARD_SIZE = 640
 CELL = BOARD_SIZE // 8
 WINDOW_W = 1174
@@ -7597,6 +7597,13 @@ def normalize_room_code(code):
                    if ch.isalnum())
 
 
+def format_room_code(code):
+    raw = normalize_room_code(code)
+    if len(raw) == 12:
+        return "-".join((raw[:4], raw[4:8], raw[8:]))
+    return raw
+
+
 def room_hash(code):
     return hashlib.sha256(normalize_room_code(code).encode()).hexdigest()[:24]
 
@@ -7699,6 +7706,7 @@ class NetworkSession:
         self.connected = False
         self._closed = False
         self._pending_hello = True
+        self._hello_after = None
 
     # ---------- connection ----------
 
@@ -7719,8 +7727,10 @@ class NetworkSession:
         self.client.on_connect = self._on_connect
         self.client.on_message = self._on_message
         self.client.on_disconnect = self._on_disconnect
+        self.client.reconnect_delay_set(1, 8)
         self.client.connect_async(NET_BROKERS[0], 8883, keepalive=30)
         self.client.loop_start()
+        self._schedule_hello(2200)
 
     def _on_connect(self, client, userdata, flags, reason_code, properties):
         self.connected = True
@@ -7740,6 +7750,32 @@ class NetworkSession:
             self.app.post(lambda: self.app.on_network_event(
                 {"kind": "disconnected", "mode": self.mode}
             ))
+
+    def _schedule_hello(self, delay=2500):
+        if self._closed or self.started:
+            return
+        try:
+            self._hello_after = self.app.root.after(
+                delay, self._hello_tick
+            )
+        except (AttributeError, tk.TclError):
+            self._hello_after = None
+
+    def _hello_tick(self):
+        self._hello_after = None
+        if self._closed or self.started:
+            return
+        if self.connected:
+            self._send_hello()
+        self._schedule_hello()
+
+    def _cancel_hello(self):
+        if self._hello_after is not None:
+            try:
+                self.app.root.after_cancel(self._hello_after)
+            except (AttributeError, tk.TclError):
+                pass
+            self._hello_after = None
 
     def _on_message(self, client, userdata, message):
         try:
@@ -7764,6 +7800,7 @@ class NetworkSession:
 
     def close(self):
         self._closed = True
+        self._cancel_hello()
         try:
             if self.client is not None and self.connected:
                 self.publish({"kind": "leave"}, retain=False)
@@ -7920,6 +7957,7 @@ class NetworkSession:
             game.en_passant_enabled = bool(self.app.settings.four_en_passant)
             game_state = game.to_state()
         self.started = True
+        self._cancel_hello()
         self.my_color = my_color
         self.last_state = game_state
         self.publish({"kind": "start", "host_pub": self.host_pub,
@@ -7933,10 +7971,11 @@ class NetworkSession:
     def handle_start(self, data):
         players = data.get("players") or []
         state = data.get("state")
-        if not state:
+        if not state or (self.started and self.last_state == state):
             return
         self.host_pub = data.get("host_pub") or self.host_pub
         self.started = True
+        self._cancel_hello()
         self.players = players
         colors = data.get("colors") or [item.get("color") for item in players
                                         if item.get("color")]
@@ -8003,20 +8042,31 @@ class NetworkOverlay(tk.Toplevel):
         tk.Label(body, text="Имя", bg=PANEL, fg=MUTED,
                  font=ui_font(10)).pack(anchor="w", pady=(8, 2))
         self.name_var = tk.StringVar(value=local_player_name())
-        tk.Entry(body, textvariable=self.name_var, bg="#131313", fg=TEXT,
-                 insertbackground=TEXT, relief="flat",
-                 font=ui_font(12)).pack(fill="x", ipady=6)
+        self.name_entry = tk.Entry(
+            body, textvariable=self.name_var, bg="#131313", fg=TEXT,
+            insertbackground=TEXT, relief="flat", font=ui_font(12),
+        )
+        self.name_entry.pack(fill="x", ipady=6)
 
         row = tk.Frame(body, bg=PANEL)
         row.pack(fill="x", pady=(12, 2))
         tk.Label(row, text="Код комнаты", bg=PANEL, fg=MUTED,
                  font=ui_font(10)).pack(side="left")
         self.code_var = tk.StringVar()
-        tk.Entry(row, textvariable=self.code_var, bg="#131313", fg=TEXT,
-                 insertbackground=TEXT, relief="flat",
-                 font=ui_font(14, True)).pack(side="left", fill="x",
-                                              expand=True, padx=(10, 0),
-                                              ipady=5)
+        self.code_entry = tk.Entry(
+            row, textvariable=self.code_var, bg="#131313", fg=TEXT,
+            insertbackground=TEXT, relief="flat", font=ui_font(14, True),
+        )
+        self.code_entry.pack(side="left", fill="x", expand=True,
+                             padx=(10, 0), ipady=5)
+        for entry in (self.name_entry, self.code_entry):
+            entry.bind("<Control-c>", self._entry_copy)
+            entry.bind("<Control-v>", self._entry_paste)
+            entry.bind("<Control-a>", self._entry_select_all)
+        self.bind("<Control-c>", lambda _e: (self._copy_code(), "break")[1])
+        tk.Label(body, text="Ctrl+C — скопировать код, Ctrl+V — вставить.",
+                 bg=PANEL, fg=DIM, font=ui_font(9)).pack(
+            anchor="w", pady=(2, 0))
 
         buttons = tk.Frame(body, bg=PANEL)
         buttons.pack(fill="x", pady=(12, 6))
@@ -8078,6 +8128,8 @@ class NetworkOverlay(tk.Toplevel):
         code = new_room_code()
         self.code_var.set(code)
         self._start_session(code, host=True)
+        self.code_entry.selection_range(0, "end")
+        self.code_entry.focus_set()
 
     def _join(self):
         if self.session is not None:
@@ -8115,14 +8167,53 @@ class NetworkOverlay(tk.Toplevel):
             self.session.start_game()
 
     def _copy_code(self):
-        code = self.code_var.get().strip()
+        code = format_room_code(self.code_var.get())
         if code:
             try:
                 self.clipboard_clear()
                 self.clipboard_append(code)
-                self.status_var.set("Код скопирован в буфер обмена.")
+                self.update()
+                self.status_var.set(
+                    "Код скопирован. Вставь его через Ctrl+V."
+                )
             except tk.TclError:
                 pass
+
+    def _entry_copy(self, event):
+        widget = event.widget
+        try:
+            selected = widget.selection_get()
+        except tk.TclError:
+            selected = (self.code_var.get()
+                        if widget is self.code_entry else "")
+        if selected:
+            try:
+                self.clipboard_clear()
+                self.clipboard_append(selected)
+                self.update()
+                self.status_var.set("Скопировано в буфер обмена.")
+            except tk.TclError:
+                pass
+        return "break"
+
+    def _entry_paste(self, event):
+        widget = event.widget
+        try:
+            text = self.clipboard_get()
+        except tk.TclError:
+            return "break"
+        if widget is self.code_entry:
+            widget.delete(0, "end")
+            widget.insert(0, format_room_code(text))
+        else:
+            widget.insert("insert", text)
+        return "break"
+
+    @staticmethod
+    def _entry_select_all(event):
+        event.widget.selection_range(0, "end")
+        event.widget.icursor("end")
+        return "break"
 
     def handle_event(self, data):
         kind = data.get("kind")

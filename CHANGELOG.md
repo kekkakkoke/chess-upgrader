@@ -1,8 +1,31 @@
 CHESS: UPGRADER EDITION — CHANGELOG
 ===================================
 
-1.5.1 — 2026-12-15
+1.6.0 — 2026-12-15
 ------------------
+- Network handshake fixes: both sides re-send `hello` every ~2.2 s
+  until the game starts, so a hello or lobby/start message lost to
+  broker latency is retried. Accepting a guest now reliably delivers
+  the lobby, and the host re-sends the latest start/state on a
+  reconnect. Duplicate start messages are ignored.
+- Room codes: explicit Ctrl+C / Ctrl+V in the name and code fields,
+  Ctrl+C anywhere in the window copies the code, pasted codes are
+  normalized and dashes restored. The COPY button now claims the
+  X11 clipboard immediately. Manual typing still works.
+- Drag-and-drop: press and hold a piece, drag to a square, release;
+  works in 2P and 3–5P, including online games on your turn.
+  Click-click remains; invalid drops keep selection.
+- Animation packs are visibly different: Chess.com smooth cubic,
+  Duolingo 230 ms with overshoot/hop, Park fast 100 ms. Switching the
+  sound pack plays its move sample.
+- Fixed 4P board clicks blocked by the 4P window's own overlay.
+- Includes 1.5.0 skin work: six Chess in the Park piece sets and
+  Duolingo art, per-skin board palettes, 19 maps for 3/4/5 players,
+  3–5 online seats and smaller piece icons.
+
+1.5.1 (internal) — 2026-12-15
+----------------------------
+(These fixes ship in 1.6.0.)
 - Drag-and-drop: press and hold a piece, drag it to a square, release
   to move. Works in 2P and 3–5P, including online games on your turn.
   Click-click remains available. Invalid drops keep the selection.

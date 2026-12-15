@@ -1,6 +1,6 @@
 # Online rooms
 
-This document describes the 1.5.1 online implementation. It is an
+This document describes the 1.6.0 online implementation. It is an
 invite-only, peer-synchronized game over a public MQTT relay. There is
 no game server and no account system.
 
@@ -62,6 +62,13 @@ State messages carry a per-sender `seq`; older duplicates are dropped.
 The full state is sent after every action, so a reconnect can resume
 from the latest snapshot.
 
+Until the game starts, each side re-sends `hello` about every 2.2 s.
+This retries a hello lost before the other client subscribed, a lost
+`lobby` after host approval, and a lost `start`. A duplicate `start`
+with the same state is ignored; after a reconnect the host sends the
+latest state, so a guest can resync. QoS 1 and paho's automatic
+reconnect (1–8 s backoff) cover short broker drops.
+
 ## What the relay can see
 
 The broker sees:
@@ -93,4 +100,4 @@ path; that is not implemented because NAT/TURN complexity is high.
 envelope encryption. A Firebase Realtime Database, Supabase Realtime or
 self-hosted MQTT adapter can replace the transport while keeping the
 same room code, crypto and message format. This is planned, not part of
-1.5.1.
+1.6.0.
