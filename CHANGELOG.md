@@ -1,6 +1,23 @@
 CHESS: UPGRADER EDITION — CHANGELOG
 ===================================
 
+1.5.0 — 2026-12-15
+------------------
+- Authentic skin art instead of recoloured Chess.com silhouettes.
+  The release bundle now includes the six piece sets from the public
+  Discord "Chess in the Park" activity: Default (park), Fantasy,
+  Phoenix Star, Pirate, Sci-Fi and Wafer, plus a Duolingo-style
+  light/dark set.
+- Skins now define their own board palette. Park uses green, Duolingo
+  uses light grey/white, Fantasy lavender, Phoenix dark violet,
+  Pirate sand/teal, Sci-Fi dark blue, Wafer pink; Classic uses beige.
+  The skins rail, editor preview and 3–5P board use the palette.
+- Bundled skin assets live in `park_skins/` next to the app (or in
+  the PyInstaller bundle). They are third-party art, not MIT; see
+  NOTICE. Generated fallback recolours are no longer shown.
+- All 1.4.0 features (19 maps, 3–5 players, smaller icons) are
+  included.
+
 1.4.0 — 2026-12-15
 ------------------
 - 19 battle maps instead of 2. 4P: Classic Cross, Grand Cross,

@@ -47,9 +47,20 @@ download is a convenience for personal use. If the download is
 unavailable, the synthesized sounds are used. Animations are drawn with
 Tk canvas primitives; no Chess.com animation files are included.
 
-The built-in "Duolingo" and "Chess in the Park" piece skins are colour
-treatments generated at runtime from the bundled Chess.com art. They are
-not official Duolingo or Discord assets and do not imply affiliation.
+Chess in the Park piece art
+---------------------------
+The six "Chess in the Park" piece sets (Default, Fantasy, Phoenix Star,
+Pirate, Sci-Fi, Wafer) are extracted from the publicly served preview
+assets of the Chess in the Park activity in Discord (application
+832012774040141894). The "Duolingo" set is a light/dark reproduction
+based on a community recreation of Duolingo's chess style. These files
+are not part of the MIT-licensed source and are not committed to this
+repository; they are bundled in the standalone releases and in
+`park_skins.zip` for personal use. Rights in the Chess in the Park art
+belong to Discord and the activity's developers; rights in Duolingo's
+design belong to Duolingo. This project is not affiliated with,
+endorsed by or sponsored by either company. Remove the assets if the
+rights holder requests it.
 
 5. Trademarks
 -------------

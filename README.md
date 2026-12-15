@@ -19,12 +19,14 @@ Windows and Linux clients can play together. No account is required.
 - **Upgrader-режим:** поставь фигуру на риск, выбери цель и крути
   рулетку. Шанс зависит от ценности ставки и цели; провал уничтожает
   ставку. Неудачные взятия, кулдаун и настройки шансов.
-- **Скины:** Chess.com Neo (загружается с Chess.com при первом запуске),
-  встроенные **Duolingo** и **Chess in the Park**, «Классика», импорт
-  ZIP/URL/папки и встроенный пиксельный редактор с удалением сохранённых
-  скинов. Duolingo/Park — оригинальные цветовые варианты на основе
-  скачанного арта, а не официальные ассеты. Пользовательские скины лежат
-  вне репозитория.
+- **Скины:** Chess.com Neo, **Duolingo** и шесть наборов **Chess in
+  the Park** (Default, Fantasy, Phoenix Star, Pirate, Sci-Fi, Wafer),
+  «Классика», импорт ZIP/URL/папки и пиксельный редактор с удалением
+  сохранённых скинов. У каждого набора своя палитра доски — зелёная
+  Park, серо-белая Duolingo, лавандовая Fantasy, тёмно-фиолетовая
+  Phoenix, песочная Pirate, тёмно-синяя Sci-Fi, розовая Wafer. Арт
+  Park/Duolingo — сторонние ассеты из публичной активности Discord,
+  не MIT; в репозитории их нет, они входят в релиз и `park_skins.zip`.
 - **3–5 игроков, 19 карт:** Classic/Grand/Compact/Mini Cross,
   Open Court, United Front 16×8, Deep Front 16×10, Broad Front 24×10,
   Center Court, Four Corners, Corner Kings, Twin Queens, Octagon Cross,
@@ -65,10 +67,10 @@ Windows and Linux clients can play together. No account is required.
 
 | Платформа | Файл |
 |---|---|
-| Debian / Ubuntu amd64 | `chess-upgrader_1.4.0_amd64.deb` |
-| Linux AppImage | `Chess-Upgrader-1.4.0-x86_64.AppImage` |
-| Linux без FUSE | `chess-upgrader-1.4.0-linux-x86_64` |
-| Windows 10/11 x64 | `ChessUpgrader-1.4.0-win64.exe` |
+| Debian / Ubuntu amd64 | `chess-upgrader_1.5.0_amd64.deb` |
+| Linux AppImage | `Chess-Upgrader-1.5.0-x86_64.AppImage` |
+| Linux без FUSE | `chess-upgrader-1.5.0-linux-x86_64` |
+| Windows 10/11 x64 | `ChessUpgrader-1.5.0-win64.exe` |
 
 Внутри каждой сборки лежат Python, Tk, Pillow, paho-mqtt,
 cryptography и скин Chess.com Neo. Для локальной игры ничего
@@ -102,7 +104,7 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 ## Онлайн-игра
 
-1. Оба игрока запускают **одну и ту же версию** (1.4.0).
+1. Оба игрока запускают **одну и ту же версию** (1.5.0).
 2. Главное окно → **СЕТЬ** (2P) или **3–5 ИГРОКОВ → СЕТЕВАЯ ИГРА**.
 3. Один игрок вводит имя и нажимает **СОЗДАТЬ**. Появляется код вида
    `TURC-6JNA-H74E`; передайте его другу.
@@ -167,10 +169,12 @@ Arch/CachyOS, `python3-tkinter` в Fedora). Windows/macOS: Tk уже
 
 | | |
 |---|---|
-| ![Skins](docs/screenshots/main.png) | ![Settings](docs/screenshots/settings.png) |
-| Скины Duolingo / Chess in the Park | Паки звука и анимаций |
-| ![Map picker](docs/screenshots/maps.png) | ![Five-player](docs/screenshots/five-player.png) |
-| Выбор из 19 карт | 5P Fortress: пятая армия в центре |
+| ![Park skins](docs/screenshots/main.png) | ![Duolingo](docs/screenshots/skins.png) |
+| Chess in the Park: коралловые/зелёные фигуры | Duolingo: серо-голубые и графитовые |
+| ![Settings](docs/screenshots/settings.png) | ![Map picker](docs/screenshots/maps.png) |
+| Паки звука и анимаций | Выбор из 19 карт |
+| ![Five-player](docs/screenshots/five-player.png) | ![Online room](docs/screenshots/online-room.png) |
+| 5P Fortress: пятая армия в центре | Комната по коду |
 
 ![Удаление скина](docs/screenshots/editor-delete.png)
 
@@ -240,7 +244,7 @@ packaging/
 .github/workflows/tests.yml
 ```
 
-## Ограничения 1.4.0
+## Ограничения 1.5.0
 
 - Только free-for-all; команды и часы не реализованы.
 - 19 карт из 36; нет 6/8/10/12 игроков и особых карт Breach/Nexus.
@@ -249,9 +253,9 @@ packaging/
 - 3–5P — классические FFA-шахматы; апгрейдер остаётся в 2P-режиме.
 - Звуки Chess.com скачиваются при первом запуске в данные пользователя,
   а не лежат в репозитории; права на них принадлежат Chess.com. Анимации
-  нарисованы самостоятельно на Tk canvas. Duolingo/Park скины и звуки —
-  оригинальные стилизации, не официальные ассеты Duolingo/Discord.
-  См. NOTICE.
+  нарисованы самостоятельно на Tk canvas. Звуки Duolingo/Park —
+  оригинальный синтез. Скины Park/Duolingo — сторонний арт из публичной
+  активности Discord; права принадлежат владельцам, не MIT. См. NOTICE.
 - macOS `.app` не собран (PyInstaller не кросс-компилирует macOS с
   Linux); исходник запускается на macOS.
 
@@ -272,9 +276,9 @@ packaging/
 вручную). Права на скин, имя и товарные знаки Chess.com принадлежат
 Chess.com; проект не связан с Chess.com и не одобрен ими. Ссылки на
 4playerchess.plus — вдохновение для правил; код/карты/ассеты сайта не
-копировались. Синтезированные звуки и анимации — оригинальные. Duolingo/Park —
-неофициальные цветовые стилизации, не аффилированы с Duolingo или
-Discord.
+копировались. Синтезированные звуки и анимации — оригинальные.
+Скины Duolingo/Park — сторонние ассеты; проект не аффилирован с Duolingo
+или Discord.
 Подробнее: [NOTICE](NOTICE).
 
 ## Лицензия

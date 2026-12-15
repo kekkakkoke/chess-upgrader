@@ -25,7 +25,12 @@ first start can copy it into the user's data directory.
   user's data directory:
   `~/.local/share/chess_upgrader/skins/chesscom_neo` (Linux) or
   `%APPDATA%\chess_upgrader\skins\chesscom_neo` (Windows).
-  This folder is **not** committed to the repository.
+- An optional `park_skins/` folder next to `chess_upgrader.py` with the
+  six Chess in the Park sets and the Duolingo set. The build scripts add
+  it as data when present. These are third-party assets and are **not**
+  committed to the repository; use `park_skins.zip` from a release or
+  extract the public activity's preview assets. Without it the build
+  still works but those skin cards are absent.
 
 ## Linux
 
@@ -37,9 +42,9 @@ cd packaging
 Produces, in `packaging/dist/`:
 
 - `chess-upgrader` — onefile binary;
-- `chess-upgrader-1.4.0-linux-x86_64` — named copy;
-- `chess-upgrader_1.4.0_amd64.deb` — manually assembled package;
-- `Chess-Upgrader-1.4.0-x86_64.AppImage`.
+- `chess-upgrader-1.5.0-linux-x86_64` — named copy;
+- `chess-upgrader_1.5.0_amd64.deb` — manually assembled package;
+- `Chess-Upgrader-1.5.0-x86_64.AppImage`.
 
 The `.deb` installs to `/opt/chess-upgrader`, with a `/usr/bin` symlink,
 desktop file and icons. Dependencies are standard X11/font libraries;
@@ -54,7 +59,7 @@ cd packaging
 
 The script installs PyInstaller/Pillow/paho-mqtt/cryptography with the
 current `py` launcher and builds a GUI onefile
-`ChessUpgrader-1.4.0-win64.exe` (no console). The bundled skin folder is
+`ChessUpgrader-1.5.0-win64.exe` (no console). The bundled skin folder is
 taken from `%APPDATA%` or from `packaging/chesscom_neo` if present.
 
 ## Checks
@@ -68,15 +73,16 @@ CHESS_UPGRADER_DATA=/tmp/chess-smoke CHESS_UPGRADER_SMOKE=1 \
 
 The `CHESS_UPGRADER_SMOKE=1` hook hides the window and exits after about
 1.2 seconds. Check that `skins/chesscom_neo` and `sounds/*.wav` were
-created. The `.deb` can be checked by extracting `data.tar.xz` and
+created. A 1.5+ binary should also show the Duolingo/Park cards in the
+skins rail; inspect the PyInstaller archive for `park_skins/` entries. The `.deb` can be checked by extracting `data.tar.xz` and
 running the payload; the AppImage with `--appimage-extract-and-run`;
 the Windows exe under Wine or on a real Windows VM.
 
 ## Publishing
 
 Do **not** commit built binaries to git. Attach them to a GitHub Release
-(tag `v1.4.0`) together with `SHA256SUMS.txt` and `docs/STANDALONE.txt`.
-GitHub's release asset limit is far above these 23–30 MB files; git
+(tag `v1.5.0`) together with `SHA256SUMS.txt` and `docs/STANDALONE.txt`.
+GitHub's release asset limit is far above these 26–34 MB files; git
 history would only bloat the repository.
 
 ## Licences and assets

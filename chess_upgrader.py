@@ -70,7 +70,7 @@ except Exception:
 # ============================================================
 
 APP_TITLE = "Chess: Upgrader Edition"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 BOARD_SIZE = 640
 CELL = BOARD_SIZE // 8
 WINDOW_W = 1174
@@ -341,13 +341,16 @@ class Skin:
     """A piece set. `images` is None for the built-in glyph skin."""
 
     def __init__(self, skin_id, name, source, images=None, path=None,
-                 builtin=False):
+                 builtin=False, board=None):
         self.id = skin_id
         self.name = name
         self.source = source
         self.images = images
         self.path = path
         self.builtin = builtin
+        self.board = board if board and len(board) == 2 else (
+            LIGHT_SQUARE, DARK_SQUARE
+        )
         self._tk_cache = {}
 
     @property
@@ -435,6 +438,7 @@ def classic_skin():
     return Skin(
         CLASSIC_SKIN_ID, "Классика", "встроенный",
         images=None, path=None, builtin=True,
+        board=("#f0d9b5", "#b58863"),
     )
 
 
@@ -546,14 +550,20 @@ def _read_skin_dir(path):
         return None
     name = ""
     source = "импорт"
+    board = None
     if isinstance(manifest, dict):
         name = str(manifest.get("name") or "")
         source = str(manifest.get("source") or source)
+        raw_board = manifest.get("board")
+        if (isinstance(raw_board, (list, tuple)) and len(raw_board) == 2
+                and all(isinstance(colour, str) and colour.startswith("#")
+                        and len(colour) in (4, 7) for colour in raw_board)):
+            board = tuple(raw_board)
     if not name:
         name = path.name
     skin_id = path.name
     return Skin(skin_id, name, source, images=images, path=path,
-                builtin=(skin_id == CHESSCOM_SKIN_ID))
+                builtin=(skin_id == CHESSCOM_SKIN_ID), board=board)
 
 
 def _save_skin_dir(path, name, images, source, extra=None):
@@ -830,19 +840,24 @@ class SkinManager:
         chesscom = next(
             (skin for skin in loaded if skin.id == CHESSCOM_SKIN_ID), None
         )
-        users = [skin for skin in loaded if skin.id != CHESSCOM_SKIN_ID]
-        users.sort(key=lambda skin: skin.name.lower())
         themes = []
-        if HAS_PIL:
-            if chesscom is not None:
-                _THEME_SKIN_CACHE.clear()
-            for sid, name, light, dark, outline in (
-                ("duolingo", "Duolingo", "#f7f7f7", "#58cc02", "#20330f"),
-                ("park", "Chess in the Park", "#f2e2c4", "#6b4a2f", "#24180f"),
-            ):
-                skin = theme_skin(sid, name, light, dark, outline)
+        park_root = resource_path("park_skins")
+        if HAS_PIL and park_root.is_dir():
+            for sid in ("duolingo", "park_default", "park_fantasy",
+                        "park_phoenix", "park_pirate", "park_scifi",
+                        "park_wafer"):
+                path = park_root / sid
+                if not path.is_dir():
+                    continue
+                skin = _read_skin_dir(path)
                 if skin is not None:
+                    skin.builtin = True
                     themes.append(skin)
+        bundled_ids = {skin.id for skin in themes}
+        users = [skin for skin in loaded
+                 if skin.id not in bundled_ids
+                 and skin.id != CHESSCOM_SKIN_ID]
+        users.sort(key=lambda skin: skin.name.lower())
         self.skins = (([chesscom] if chesscom else []) + themes + users
                       + [classic_skin()])
 
@@ -4615,14 +4630,18 @@ class EditorOverlay:
 
         tk.Label(right, text="ПРЕДПРОСМОТР", bg=PANEL, fg=MUTED,
                  font=ui_font(8, True)).pack(anchor="w", padx=14, pady=(12, 4))
+        board_light, board_dark = (
+            self.base_skin.board if self.base_skin is not None
+            else (LIGHT_SQUARE, DARK_SQUARE)
+        )
         self.preview_canvas = tk.Canvas(
-            right, width=240, height=240, bg=LIGHT_SQUARE,
+            right, width=240, height=240, bg=board_light,
             highlightthickness=1, highlightbackground=BORDER, bd=0,
         )
         self.preview_canvas.pack(padx=14)
         for row in range(8):
             for col in range(8):
-                base = LIGHT_SQUARE if (row + col) % 2 == 0 else DARK_SQUARE
+                base = board_light if (row + col) % 2 == 0 else board_dark
                 self.preview_canvas.create_rectangle(
                     col * 30, row * 30, (col + 1) * 30, (row + 1) * 30,
                     fill=base, outline="",
@@ -5413,7 +5432,7 @@ class ChessApp:
         self.board_wrap.pack_propagate(False)
         self.canvas = tk.Canvas(
             self.board_wrap, width=board_px, height=board_px,
-            bg=LIGHT_SQUARE, highlightthickness=0, bd=0,
+            bg=self.skin.board[0], highlightthickness=0, bd=0,
         )
         self.canvas.pack()
         tk.Frame(self.board_col, bg=ROOT_BG, height=bar_gap).pack()
@@ -5744,10 +5763,11 @@ class ChessApp:
                    fill=fill, outline=border,
                    width=max(1, px(2) if active else px(1)))
 
+        light_sq, dark_sq = skin.board
         for index, code in enumerate(SKIN_PREVIEW_CODES):
             x = px(17) + index * px(28)
             y = px(10)
-            base = LIGHT_SQUARE if index % 2 == 0 else DARK_SQUARE
+            base = light_sq if index % 2 == 0 else dark_sq
             card.create_rectangle(x, y, x + px(28), y + px(28),
                                   fill=base, outline="")
             piece = code[1] if code[0] == "w" else code[1].lower()
@@ -6575,11 +6595,12 @@ class ChessApp:
                 if move[0] == self.selected[0] and move[1] == self.selected[1]:
                     self._destinations.add((move[2], move[3]))
 
+        light_sq, dark_sq = self.skin.board
         for r in range(8):
             for cc in range(8):
                 x = cc * cell
                 y = r * cell
-                original = LIGHT_SQUARE if (r + cc) % 2 == 0 else DARK_SQUARE
+                original = light_sq if (r + cc) % 2 == 0 else dark_sq
                 base = blend(original, "#12110f", 0.52) if dim else original
                 fill = base
 
@@ -6595,7 +6616,7 @@ class ChessApp:
 
                 if self.settings.show_coords:
                     coord_color = blend(
-                        base, "#f0f0e0" if original == DARK_SQUARE else "#1a1a14",
+                        base, "#f0f0e0" if original == dark_sq else "#1a1a14",
                         0.45,
                     )
                     if cc == 0:
@@ -8718,13 +8739,14 @@ class FourPlayerWindow(tk.Frame):
         c.delete("all")
         rows, cols = self.game.rows, self.game.cols
         cell = self.cell
+        light_sq, dark_sq = self.app.skin.board
         for r in range(rows):
             for cc in range(cols):
                 if not self.game.inside(r, cc):
                     continue
                 x = cc * cell
                 y = r * cell
-                base = LIGHT_SQUARE if (r + cc) % 2 == 0 else DARK_SQUARE
+                base = light_sq if (r + cc) % 2 == 0 else dark_sq
                 for seat in self.game.seats:
                     if (r, cc) in seat["home"]:
                         base = blend(base, FOUR_HEX[seat["color"]], 0.10)

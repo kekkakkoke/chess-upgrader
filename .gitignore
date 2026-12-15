@@ -32,6 +32,8 @@ skins/
 sounds/
 chesscom_neo/
 chesscom_neo_skin.zip
+park_skins/
+park_skins.zip
 *.wav
 
 # Release binaries (use GitHub Releases, not git)
