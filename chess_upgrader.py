@@ -6124,7 +6124,7 @@ class ChessApp:
         footer = tk.Frame(self.side, bg=PANEL)
         footer.pack(side="bottom", fill="x", padx=px(16),
                     pady=(0, px(12)))
-        tk.Label(footer, text="Выбери фигуру, затем клетку хода.\nF11 — полный экран.",
+        tk.Label(footer, text="Перетащи фигуру или выбери клетку хода.\nF11 — полный экран.",
                  bg=PANEL, fg="#85817b", font=sf(8),
                  justify="left", anchor="w").pack(side="bottom",
                                                   anchor="w", pady=(px(8), 0))
