@@ -1,7 +1,7 @@
 CHESS: UPGRADER EDITION — STANDALONE BUILDS
 ==========================================
 
-Version: 1.6.0
+Version: 1.6.1
 Date:    2026-12-15
 
 These files are self-contained: Python, Tkinter/Tcl-Tk, Pillow,
@@ -11,48 +11,43 @@ You do NOT need Python, pip, Pillow, internet or any separate assets
 for local play. Online play needs internet, but no accounts.
 
 Files in this folder:
-  chess-upgrader_1.6.0_amd64.deb        Debian/Ubuntu amd64 package
-  Chess-Upgrader-1.6.0-x86_64.AppImage  Linux x86_64 portable AppImage
-  chess-upgrader-1.6.0-linux-x86_64     raw Linux x86_64 executable
-  ChessUpgrader-1.6.0-win64.exe         Windows 10/11 x64 executable
+  chess-upgrader_1.6.1_amd64.deb        Debian/Ubuntu amd64 package
+  Chess-Upgrader-1.6.1-x86_64.AppImage  Linux x86_64 portable AppImage
+  chess-upgrader-1.6.1-linux-x86_64     raw Linux x86_64 executable
+  ChessUpgrader-1.6.1-win64.exe         Windows 10/11 x64 executable
   SHA256SUMS.txt                        checksums
   CHANGELOG.txt                         changes in this version
   chess-upgrader.png / .ico             application icon
-  chess_chesscom_design.py              source version (needs Python)
+  chess_upgrader.py                     source version (needs Python)
   requirements.txt / README_INSTALL.txt source install kit
   chesscom_neo_skin.zip                 offline Chess.com Neo skin
   park_skins.zip                        six Park sets + Duolingo (source runs)
 
 
-WHAT CHANGED IN 1.6.0
+WHAT CHANGED IN 1.6.1
 ---------------------
-- Network: both players re-send `hello` every ~2.2 s until the game
-  starts; a lost hello/lobby/start is retried, accepted guests receive
-  the lobby reliably, and a reconnect re-sends the latest state. The
-  old "connected, waiting" hang should be gone.
-- Room code: Ctrl+C / Ctrl+V work in the name/code fields; Ctrl+C
-  anywhere in the dialog copies the code; pasted codes are normalized
-  and dashes restored. The COPY button claims the X11 clipboard
-  immediately. Manual typing still works.
-- Drag-and-drop: press and hold a piece, drag to a square, release.
-  Works in 2P and 3-5P, including online games on your turn. Click-
-  click remains; an invalid drop keeps the piece selected.
-- Animation packs follow the originals more closely: Chess.com smooth
-  150 ms cubic, Duolingo 230 ms overshoot, Park 200 ms quad. The
-  invented vertical hop was removed; a captured piece stays visible
-  until the moving piece lands. Switching the sound pack plays its
-  move sample.
-- Fixed 4P board clicks blocked by the 4P window's own overlay.
-- Fixed 4P move animations being erased by an immediate refresh; the
-  captured piece stays visible until the moving piece lands.
-- All 1.5.0 features are included: six Park/Duolingo skins and board
-  palettes, 19 maps for 3/4/5 players, grouped map picker, 3-5 online
-  seats and smaller piece icons.
+- Dragging now has a real pickup and drop animation. The piece lifts
+  with a soft shadow and grows while held; the amount and springiness
+  follow the selected animation pack (Chess.com subtle, Duolingo
+  springy overshoot, Chess in the Park a higher/faster lift).
+- A legal drop animates from the exact release point to the target
+  square, and the shadow follows the piece until it lands.
+- An invalid drop animates back to the origin square and settles
+  instead of disappearing. The piece stays selected.
+- 3-5P: the source square is hidden during the move animation, so the
+  piece no longer leaves a duplicate behind. Drop shadows work there
+  too.
+- Move/capture timings stay at 150 ms cubic (Chess.com), 230 ms
+  overshoot (Duolingo) and 200 ms quad (Park); the captured piece
+  stays visible until the moving piece lands.
+- Includes all 1.6.0 features: periodic network hello retries and
+  reconnect, Ctrl+C/Ctrl+V room codes, 4P overlay/input fixes, six
+  Park/Duolingo skins, 19 maps, 3-5 online seats and smaller icons.
 
 
 ONLINE PLAY — QUICK START
 -------------------------
-1. Both players need the same version 1.6.0 and internet.
+1. Both players need the same version 1.6.1 and internet.
 2. One player opens СЕТЬ (or СЕТЕВАЯ ИГРА in the 4P window).
 3. Enter a name and press СОЗДАТЬ. A room code such as
    `K7F2-Q9X4-M3AB` appears. Send it to a friend.
@@ -104,7 +99,7 @@ THREE / FOUR / FIVE-PLAYER FREE-FOR-ALL
   double pawn move and en passant. Online, only the host can change
   them; guests receive the host's settings with the state.
 - Teams, clocks, bots, the 6/8/10/12-player formats and some special
-  boards (Breach wall, Nexus) are NOT in 1.6.0. The 3/4/5-player maps
+  boards (Breach wall, Nexus) are NOT in 1.6.1. The 3/4/5-player maps
   listed above are implemented.
 
 The map/rule set is an independent implementation inspired by public
@@ -137,7 +132,7 @@ Windows and afplay on macOS.
 LINUX — .deb (Debian / Ubuntu / derivatives, amd64)
 --------------------------------------------------
 Install:
-  sudo apt install ./chess-upgrader_1.6.0_amd64.deb
+  sudo apt install ./chess-upgrader_1.6.1_amd64.deb
 
 Run from the menu "Chess: Upgrader Edition" or:
   chess-upgrader
@@ -152,17 +147,17 @@ Uninstall:
 
 LINUX — AppImage (x86_64)
 -------------------------
-  chmod +x Chess-Upgrader-1.6.0-x86_64.AppImage
-  ./Chess-Upgrader-1.6.0-x86_64.AppImage
+  chmod +x Chess-Upgrader-1.6.1-x86_64.AppImage
+  ./Chess-Upgrader-1.6.1-x86_64.AppImage
 
 If FUSE 2 is missing:
-  ./Chess-Upgrader-1.6.0-x86_64.AppImage --appimage-extract-and-run
+  ./Chess-Upgrader-1.6.1-x86_64.AppImage --appimage-extract-and-run
 
 
 LINUX — raw executable (x86_64)
 -------------------------------
-  chmod +x chess-upgrader-1.6.0-linux-x86_64
-  ./chess-upgrader-1.6.0-linux-x86_64
+  chmod +x chess-upgrader-1.6.1-linux-x86_64
+  ./chess-upgrader-1.6.1-linux-x86_64
 
 No FUSE. Needs the usual X11/font libraries of a Tk application.
 
@@ -170,7 +165,7 @@ No FUSE. Needs the usual X11/font libraries of a Tk application.
 WINDOWS 10/11 (x64)
 -------------------
 Double-click:
-  ChessUpgrader-1.6.0-win64.exe
+  ChessUpgrader-1.6.1-win64.exe
 
 No installer. SmartScreen may warn because the file is unsigned:
   More info → Run anyway.

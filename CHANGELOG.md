@@ -1,6 +1,22 @@
 CHESS: UPGRADER EDITION — CHANGELOG
 ===================================
 
+1.6.1 — 2026-12-15
+------------------
+- Drag-and-drop now lifts and drops the piece like the original apps:
+  the held piece grows, gets a soft shadow and follows the pointer.
+  The lift follows the animation pack: Chess.com 1.10x/120 ms,
+  Duolingo 1.18x/210 ms springy overshoot, Chess in the Park
+  1.24x/160 ms. A legal drop animates from the release point to the
+  target and the shadow follows; an invalid drop animates back to the
+  origin and settles, keeping the selection.
+- 3-5P: the source square is hidden during the slide, fixing a
+  duplicate piece left behind. Drop shadows work there too.
+- Move/capture timings remain 150 ms cubic (Chess.com), 230 ms
+  overshoot (Duolingo) and 200 ms quad (Park); the captured piece
+  stays visible until the moving piece lands.
+- Includes all 1.6.0 network, room-code, 4P input and skin/map work.
+
 1.6.0 — 2026-12-15
 ------------------
 - Network handshake fixes: both sides re-send `hello` every ~2.2 s
